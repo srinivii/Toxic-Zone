@@ -1175,7 +1175,9 @@ function updateSurvivalHud() {
   filterHud.classList.toggle("is-low", capacity <= 25);
   filterHud.classList.toggle("is-toxic", state.inToxicArea);
   filterStatus.textContent = capacity === 0
-    ? "FILTER EMPTY · REFILL AT STATION"
+    ? state.inToxicArea
+      ? "FILTER EMPTY · HEALTH DRAINING"
+      : "FILTER EMPTY · REFILL AT STATION"
     : capacity <= 25
       ? "LOW FILTER · SEEK SAFE STATION"
       : state.inToxicArea
@@ -1205,13 +1207,15 @@ function updateNearbyStation() {
     return Math.hypot(playerX - point.x, playerY - point.y) <= stationInteractionRadius;
   }) ?? null;
 
-  stationPrompt.hidden = !state.nearbyStation;
+  const promptHidden = !state.nearbyStation;
+  if (stationPrompt.hidden !== promptHidden) stationPrompt.hidden = promptHidden;
   if (!state.nearbyStation) return;
-  stationPrompt.textContent = state.time < state.stationFeedbackUntil
+  const promptText = state.time < state.stationFeedbackUntil
     ? "SUPPLIES RESTORED"
     : state.filterCapacity === 100 && state.health === 100
       ? "SAFE STATION · SUPPLIES FULL"
       : "PRESS E · RESTORE HEALTH + FILTER";
+  if (stationPrompt.textContent !== promptText) stationPrompt.textContent = promptText;
 }
 
 function interactWithStation() {
