@@ -33,6 +33,14 @@ a {
   font: inherit;
 }
 
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
 button:focus-visible,
 a:focus-visible {
   outline: 2px solid var(--teal);
@@ -364,7 +372,7 @@ h1 span {
   background: rgba(201, 241, 220, 0.035);
   text-align: left;
   cursor: pointer;
-  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+  transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 
 .menu-action:hover {
@@ -478,6 +486,7 @@ h1 span {
   font-family: var(--mono);
   font-size: 8px;
   letter-spacing: 0.1em;
+  transition: color 180ms ease;
 }
 
 .text-button:hover {
@@ -583,7 +592,7 @@ h1 span {
   border: 1px solid currentColor;
   text-align: center;
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 9px;
   letter-spacing: 0.08em;
 }
 
@@ -612,7 +621,7 @@ h1 span {
   color: #a9e3d2;
   text-align: center;
   font-family: var(--mono);
-  font-size: 7px;
+  font-size: 8px;
   letter-spacing: 0.06em;
 }
 
@@ -872,7 +881,7 @@ kbd {
 .hud-metric-label {
   color: #9fb8ad;
   font-family: var(--mono);
-  font-size: 7px;
+  font-size: 8px;
   letter-spacing: 0.1em;
 }
 
@@ -889,7 +898,7 @@ kbd {
   overflow: hidden;
   color: #8e9b8e;
   font-family: var(--mono);
-  font-size: 6px;
+  font-size: 7px;
   letter-spacing: 0.04em;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1007,7 +1016,7 @@ kbd {
 .station-prompt {
   color: #8e9b8e;
   font-family: var(--mono);
-  font-size: 7px;
+  font-size: 8px;
   letter-spacing: 0.06em;
 }
 
@@ -1062,7 +1071,7 @@ kbd {
 .filter-status {
   color: #8e9b8e;
   font-family: var(--mono);
-  font-size: 7px;
+  font-size: 8px;
   letter-spacing: 0.08em;
 }
 
@@ -1284,6 +1293,7 @@ kbd {
   font-family: var(--mono);
   font-size: 9px;
   letter-spacing: 0.08em;
+  transition: background 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms ease;
 }
 
 .panel-secondary:hover {
@@ -1444,7 +1454,7 @@ kbd {
   .return-button {
     width: 100%;
     padding: 6px 8px;
-    font-size: 7px;
+    font-size: 8px;
   }
 
   .controls-hint {
@@ -1459,7 +1469,7 @@ kbd {
   }
 
   .hud-metric-label {
-    font-size: 6px;
+    font-size: 7px;
   }
 
   .score-value,
@@ -1647,6 +1657,22 @@ kbd {
 
   .hud-metric {
     padding: 6px;
+  }
+
+  .filter-label {
+    gap: 4px;
+    font-size: 6px;
+    letter-spacing: 0.03em;
+  }
+
+  .filter-value {
+    font-size: 10px;
+  }
+
+  .health-status,
+  .station-prompt {
+    font-size: 6px;
+    letter-spacing: 0;
   }
 
   .filter-status,
