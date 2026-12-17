@@ -176,7 +176,7 @@ const levels = {
       { x: 0.5, y: 0.9, radiusX: 0.13, radiusY: 0.07 },
       { x: 0.91, y: 0.48, radiusX: 0.055, radiusY: 0.12, motion: { axis: "y", amplitude: 0.08, period: 9, phase: 2.7 } },
     ],
-    stations: [{ x: 0.53, y: 0.64 }],
+    stations: [{ x: 0.08, y: 0.3 }],
     filterDrain: 10,
   },
   "the-core": {
