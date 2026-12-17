@@ -736,12 +736,14 @@ kbd {
 
 .game-hud {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: flex-start;
   gap: 12px;
 }
 
 .mission-hud {
+  grid-column: 1;
+  grid-row: 1;
   max-width: 290px;
   padding: 9px 11px;
   border: 1px solid rgba(207, 226, 205, 0.14);
@@ -769,6 +771,8 @@ kbd {
 
 .hud-metrics {
   display: grid;
+  grid-column: 1 / -1;
+  grid-row: 2;
   grid-template-columns: minmax(72px, 0.65fr) minmax(84px, 0.75fr) minmax(132px, 1fr) minmax(132px, 1fr);
   align-items: stretch;
   gap: 7px;
@@ -971,6 +975,14 @@ kbd {
   letter-spacing: 0.08em;
 }
 
+.game-controls {
+  display: flex;
+  grid-column: 2;
+  grid-row: 1;
+  align-items: flex-start;
+  gap: 5px;
+}
+
 .return-button {
   padding: 10px 12px;
   border: 1px solid rgba(220, 232, 214, 0.35);
@@ -1041,9 +1053,44 @@ kbd {
   animation: card-arrive 260ms ease both;
 }
 
+.pause-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(390px, calc(100vw - 48px));
+  padding: 27px;
+  border: 1px solid rgba(138, 208, 184, 0.62);
+  background: rgba(9, 21, 17, 0.97);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55), 0 0 35px rgba(138, 208, 184, 0.12);
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+  animation: card-arrive 260ms ease both;
+}
+
 .completion-card[hidden],
+.pause-card[hidden],
 .game-over-card[hidden] {
   display: none;
+}
+
+.pause-card .eyebrow {
+  margin: 0 0 12px;
+  color: #a9e3d2;
+}
+
+.pause-card h2 {
+  margin: 0;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 31px;
+  font-weight: 500;
+  letter-spacing: -0.05em;
+}
+
+.pause-copy {
+  margin: 10px 0 16px;
+  color: #b7c8b3;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .game-over-card .eyebrow {
@@ -1275,10 +1322,17 @@ kbd {
     width: auto;
   }
 
-  .return-button {
+  .game-controls {
     grid-column: 2;
     grid-row: 1;
-    align-self: start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .return-button {
+    width: 100%;
+    padding: 6px 8px;
+    font-size: 7px;
   }
 
   .controls-hint {

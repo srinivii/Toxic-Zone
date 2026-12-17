@@ -25,6 +25,7 @@ const selectedLevelName = document.querySelector(".selected-level-name");
 const hudInstruction = document.querySelector(".hud-instruction");
 const completionCard = document.querySelector(".completion-card");
 const gameOverCard = document.querySelector(".game-over-card");
+const pauseCard = document.querySelector(".pause-card");
 const completionEyebrow = document.querySelector(".completion-card .eyebrow");
 const completionTitle = document.querySelector(".completion-title");
 const completionCopy = document.querySelector(".completion-copy");
@@ -314,6 +315,7 @@ const state = {
   timeRemaining: levelTimeLimit,
   lastFrame: 0,
   levelStartTime: 0,
+  scoreAtLevelStart: score,
   player: { x: 0.46, y: 0.79, velocityX: 0, velocityY: 0 },
   filterCapacity: 100,
   health: 100,
@@ -379,7 +381,7 @@ function getStormState() {
   if (!storm) return null;
 
   const cycle = Math.max(0, state.time - state.levelStartTime) % storm.period;
-  if (state.mode !== "playing" && state.mode !== "complete") {
+  if (!["playing", "paused", "complete", "lost"].includes(state.mode)) {
     return { phase: "calm", intensity: 0, cycle, remaining: storm.period - cycle };
   }
   if (cycle < storm.warningDuration) {
@@ -404,7 +406,8 @@ function getHazardBounds(hazard) {
     let y = hazard.y;
     if (hazard.motion && !reducedMotion.matches) {
       const { axis, amplitude, period, phase } = hazard.motion;
-      const offset = Math.sin(state.time / 1000 * Math.PI * 2 / period + phase) * amplitude;
+      const levelTime = state.time - state.levelStartTime;
+      const offset = Math.sin(levelTime / 1000 * Math.PI * 2 / period + phase) * amplitude;
       if (axis === "x") x += offset;
       else y += offset;
     }
@@ -1049,7 +1052,7 @@ function drawParticles(time, delta) {
 }
 
 function drawPlayer() {
-  if (state.mode !== "playing" && state.mode !== "complete") return;
+  if (!["playing", "paused", "complete", "lost"].includes(state.mode)) return;
   const x = state.player.x * state.width;
   const y = state.player.y * state.height;
   context.save();
@@ -1295,9 +1298,10 @@ function updateStormStatus() {
 function showScreen(screen) {
   state.mode = screen;
   introScreen.hidden = screen !== "menu";
-  gameScreen.hidden = screen !== "playing" && screen !== "complete" && screen !== "lost";
+  gameScreen.hidden = !["playing", "paused", "complete", "lost"].includes(screen);
   completionCard.hidden = screen !== "complete";
   gameOverCard.hidden = screen !== "lost";
+  pauseCard.hidden = screen !== "paused";
   for (const panel of panelScreens) {
     panel.hidden = panel.dataset.screen !== screen;
   }
@@ -1310,9 +1314,11 @@ function showScreen(screen) {
 
 function startGame() {
   if (!isLevelUnlocked(state.selectedLevel)) return;
+  state.keys.clear();
   const bounds = getArenaRect();
   const level = levels[state.selectedLevel];
   state.levelStartTime = state.time;
+  state.scoreAtLevelStart = score;
   const start = level.start ? getMapPoint(level.start) : null;
   state.player = {
     x: (start?.x ?? bounds.x + arena.wallThickness + (bounds.width - arena.wallThickness * 2) * 0.12) / state.width,
@@ -1345,6 +1351,16 @@ function startGame() {
   updateFilter(0);
 }
 
+function restartLevel() {
+  if (!isLevelUnlocked(state.selectedLevel)) return;
+  if (score !== state.scoreAtLevelStart) {
+    score = state.scoreAtLevelStart;
+    saveProgress();
+    updateScoreHud();
+  }
+  startGame();
+}
+
 function selectLevel(levelId) {
   if (!levels[levelId] || !isLevelUnlocked(levelId)) return;
   state.selectedLevel = levelId;
@@ -1363,7 +1379,13 @@ function handleAction(action) {
       startGame();
     }
   } else if (action === "retry-level") {
-    startGame();
+    restartLevel();
+  } else if (action === "restart-level") {
+    restartLevel();
+  } else if (action === "pause" && state.mode === "playing") {
+    showScreen("paused");
+  } else if (action === "resume" && state.mode === "paused") {
+    showScreen("playing");
   } else if (action === "levels" || action === "instructions") {
     showScreen(action);
   } else if (action === "menu") {
@@ -1372,19 +1394,20 @@ function handleAction(action) {
 }
 
 function render(timestamp) {
-  const delta = Math.min(timestamp - state.lastFrame, 50);
+  const frameDelta = Math.min(timestamp - state.lastFrame, 50);
   state.lastFrame = timestamp;
-  state.time = timestamp;
+  const delta = state.mode === "playing" ? frameDelta : 0;
+  state.time += delta;
   updateStormStatus();
   updateCountdown(delta);
   updatePlayer(delta);
   updateFilter(delta);
-  if (state.mode === "playing" || state.mode === "complete") {
-    drawArena(timestamp);
+  if (["playing", "paused", "complete", "lost"].includes(state.mode)) {
+    drawArena(state.time - state.levelStartTime);
   } else {
     drawBackground(timestamp);
   }
-  drawParticles(timestamp, delta);
+  drawParticles(timestamp, frameDelta);
   drawPlayer();
   window.requestAnimationFrame(render);
 }
@@ -1408,11 +1431,22 @@ window.addEventListener("keydown", (event) => {
     showScreen("menu");
     return;
   }
+  if (key === "p" && (state.mode === "playing" || state.mode === "paused")) {
+    event.preventDefault();
+    showScreen(state.mode === "playing" ? "paused" : "playing");
+    return;
+  }
+  if (key === "r" && ["playing", "paused"].includes(state.mode)) {
+    event.preventDefault();
+    if (!event.repeat) restartLevel();
+    return;
+  }
   if (key === "e") {
     event.preventDefault();
     if (!event.repeat) interactWithStation();
     return;
   }
+  if (state.mode !== "playing") return;
   if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
     event.preventDefault();
   }

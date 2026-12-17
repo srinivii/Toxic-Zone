@@ -139,7 +139,7 @@
           <div class="instruction-list">
             <article class="instruction-item">
               <span class="instruction-symbol movement-symbol" aria-hidden="true">↕</span>
-              <div><h3>Move around</h3><p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys to walk. Walls and ruins block your path.</p></div>
+              <div><h3>Move around</h3><p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys to walk. Press <kbd>P</kbd> to pause or resume, <kbd>R</kbd> to restart, and <kbd>Esc</kbd> to return to the main menu. Walls and ruins block your path.</p></div>
             </article>
             <article class="instruction-item">
               <span class="instruction-symbol hazard-symbol" aria-hidden="true">!</span>
@@ -199,7 +199,11 @@
               <span class="station-prompt" role="status" aria-live="polite" hidden></span>
             </div>
           </div>
-          <button class="return-button" type="button" data-action="menu">MAIN MENU</button>
+          <div class="game-controls" aria-label="Game controls">
+            <button class="return-button" type="button" data-action="pause">PAUSE <kbd>P</kbd></button>
+            <button class="return-button" type="button" data-action="restart-level">RESTART <kbd>R</kbd></button>
+            <button class="return-button" type="button" data-action="menu">MAIN MENU</button>
+          </div>
         </div>
         <div class="controls-hint">
           <span class="key-hint">W</span><span class="key-hint">A</span>
@@ -216,19 +220,36 @@
           <button class="panel-primary next-level-button" type="button" data-action="next-level" hidden>
             <span class="next-level-label">NEXT LEVEL</span><span aria-hidden="true">→</span>
           </button>
+          <button class="panel-secondary" type="button" data-action="restart-level">
+            <span>REPLAY THIS LEVEL</span><span aria-hidden="true">↻</span>
+          </button>
           <button class="panel-secondary" type="button" data-action="menu">
-            <span>RETURN TO MENU</span><span aria-hidden="true">→</span>
+            <span>RETURN TO MAIN MENU</span><span aria-hidden="true">→</span>
+          </button>
+        </div>
+        <div class="pause-card" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+          <p class="eyebrow"><span></span> RUN PAUSED</p>
+          <h2 id="pause-title">Take a breather.</h2>
+          <p class="pause-copy">Your timer, hazards, health, and filter are paused. Restarting resets this level's timer and score; unlocked routes stay saved.</p>
+          <button class="panel-primary" type="button" data-action="resume">
+            <span>RESUME RUN</span><span aria-hidden="true">▶</span>
+          </button>
+          <button class="panel-secondary" type="button" data-action="restart-level">
+            <span>RESTART THIS LEVEL</span><span aria-hidden="true">↻</span>
+          </button>
+          <button class="panel-secondary" type="button" data-action="menu">
+            <span>RETURN TO MAIN MENU</span><span aria-hidden="true">→</span>
           </button>
         </div>
         <div class="game-over-card" role="status" aria-live="polite" hidden>
           <p class="eyebrow"><span></span> SURVIVAL FAILED</p>
           <h2>Air supply lost.</h2>
           <p class="game-over-copy">Health reached zero after your filter ran empty in a contaminated zone. Find a cyan safe station and press E to restore both.</p>
-          <button class="panel-primary" type="button" data-action="retry-level">
+          <button class="panel-primary" type="button" data-action="restart-level">
             <span>RETRY THIS LEVEL</span><span aria-hidden="true">↻</span>
           </button>
           <button class="panel-secondary" type="button" data-action="menu">
-            <span>RETURN TO MENU</span><span aria-hidden="true">→</span>
+            <span>RETURN TO MAIN MENU</span><span aria-hidden="true">→</span>
           </button>
         </div>
       </section>
