@@ -61,6 +61,7 @@ const levels = {
     mapRelative: true,
     start: { x: 0.1, y: 0.82 },
     exit: { x: 0.9, y: 0.18 },
+    entryHint: "Watch the amber sweeps. Time a gap, avoid green pools, and reach the EXIT.",
     obstacles: [
       { x: 0.18, y: 0.14, width: 0.14, height: 0.12 },
       { x: 0.58, y: 0.12, width: 0.15, height: 0.13 },
@@ -80,12 +81,32 @@ const levels = {
   },
   "dead-city": {
     name: "Dead City",
-    hazards: [
-      { x: 0.38, y: 0.54, radiusX: 0.085, radiusY: 0.052 },
-      { x: 0.62, y: 0.62, radiusX: 0.09, radiusY: 0.055 },
-      { x: 0.84, y: 0.78, radiusX: 0.13, radiusY: 0.07 },
+    mapRelative: true,
+    theme: "dead-city",
+    start: { x: 0.08, y: 0.9 },
+    exit: { x: 0.92, y: 0.1 },
+    entryHint: "Find narrow gaps between pools and fissures. Keep crossings brief to reach the EXIT.",
+    obstacles: [
+      { x: 0.4, y: 0.85, width: 0.08, height: 0.11 },
+      { x: 0.16, y: 0.58, width: 0.14, height: 0.12 },
+      { x: 0.33, y: 0.55, width: 0.13, height: 0.12 },
+      { x: 0.48, y: 0.36, width: 0.15, height: 0.13 },
+      { x: 0.81, y: 0.53, width: 0.08, height: 0.14 },
+      { x: 0.14, y: 0.36, width: 0.13, height: 0.12 },
+      { x: 0.47, y: 0.13, width: 0.13, height: 0.11 },
+      { x: 0.72, y: 0.1, width: 0.1, height: 0.11 },
+      { x: 0.6, y: 0.78, width: 0.13, height: 0.11 },
+      { x: 0.32, y: 0.14, width: 0.1, height: 0.12 },
     ],
-    filterDrain: 15,
+    hazards: [
+      { x: 0.34, y: 0.79, radiusX: 0.2, radiusY: 0.13, pattern: "crater" },
+      { x: 0.7, y: 0.67, radiusX: 0.09, radiusY: 0.2, pattern: "fissures" },
+      { x: 0.5, y: 0.44, radiusX: 0.23, radiusY: 0.12, pattern: "crater" },
+      { x: 0.22, y: 0.25, radiusX: 0.16, radiusY: 0.11, pattern: "fissures" },
+      { x: 0.76, y: 0.23, radiusX: 0.12, radiusY: 0.12, pattern: "crater" },
+      { x: 0.45, y: 0.63, radiusX: 0.19, radiusY: 0.04, pattern: "fissures" },
+    ],
+    filterDrain: 12,
   },
 };
 
@@ -348,6 +369,7 @@ function getObstacles() {
 
 function drawArena(time) {
   const { width, height } = state;
+  const isDeadCity = levels[state.selectedLevel].theme === "dead-city";
   const bounds = getArenaRect();
   const innerX = bounds.x + arena.wallThickness;
   const innerY = bounds.y + arena.wallThickness;
@@ -357,8 +379,8 @@ function drawArena(time) {
   context.fillStyle = "#101b15";
   context.fillRect(0, 0, width, height);
   const floor = context.createLinearGradient(0, innerY, 0, innerY + innerHeight);
-  floor.addColorStop(0, "#35432e");
-  floor.addColorStop(1, "#1a2a20");
+  floor.addColorStop(0, isDeadCity ? "#393e3c" : "#35432e");
+  floor.addColorStop(1, isDeadCity ? "#202725" : "#1a2a20");
   context.fillStyle = floor;
   context.fillRect(innerX, innerY, innerWidth, innerHeight);
 
@@ -366,7 +388,7 @@ function drawArena(time) {
   context.beginPath();
   context.rect(innerX, innerY, innerWidth, innerHeight);
   context.clip();
-  context.strokeStyle = "rgba(204, 220, 174, 0.07)";
+  context.strokeStyle = isDeadCity ? "rgba(207, 216, 208, 0.06)" : "rgba(204, 220, 174, 0.07)";
   context.lineWidth = 1;
   const gridSize = Math.max(28, Math.min(42, innerWidth / 22));
   for (let x = innerX; x <= innerX + innerWidth; x += gridSize) {
@@ -382,20 +404,29 @@ function drawArena(time) {
     context.stroke();
   }
 
+  if (isDeadCity) drawDeadCityDetails(innerX, innerY, innerWidth, innerHeight);
   drawSafeRoute();
   drawToxicAreas(time);
 
   for (const obstacle of getObstacles()) {
     context.fillStyle = "rgba(0, 0, 0, 0.28)";
     context.fillRect(obstacle.x + 5, obstacle.y + 7, obstacle.width, obstacle.height);
-    context.fillStyle = "#242f25";
+    context.fillStyle = isDeadCity ? "#303635" : "#242f25";
     context.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
-    context.fillStyle = "#45513a";
+    context.fillStyle = isDeadCity ? "#626661" : "#45513a";
     context.fillRect(obstacle.x, obstacle.y, obstacle.width, 5);
-    context.strokeStyle = "rgba(191, 208, 155, 0.16)";
+    context.strokeStyle = isDeadCity ? "rgba(204, 211, 199, 0.2)" : "rgba(191, 208, 155, 0.16)";
     context.strokeRect(obstacle.x + 0.5, obstacle.y + 0.5, obstacle.width - 1, obstacle.height - 1);
     context.fillStyle = "rgba(10, 20, 14, 0.5)";
     context.fillRect(obstacle.x + obstacle.width * 0.2, obstacle.y + obstacle.height * 0.45, obstacle.width * 0.6, 2);
+    if (isDeadCity) {
+      context.strokeStyle = "rgba(191, 199, 190, 0.24)";
+      context.beginPath();
+      context.moveTo(obstacle.x + obstacle.width * 0.2, obstacle.y + obstacle.height * 0.28);
+      context.lineTo(obstacle.x + obstacle.width * 0.38, obstacle.y + obstacle.height * 0.47);
+      context.lineTo(obstacle.x + obstacle.width * 0.31, obstacle.y + obstacle.height * 0.7);
+      context.stroke();
+    }
   }
   context.restore();
 
@@ -427,6 +458,43 @@ function drawArena(time) {
   context.fillText("PERIMETER 09", bounds.x + 20, bounds.y - 8);
   context.fillText(`ZONE ${state.selectedLevelIndex}`, bounds.x + bounds.width - 75, bounds.y - 8);
   drawLevelMarkers();
+}
+
+function drawDeadCityDetails(x, y, width, height) {
+  context.fillStyle = "rgba(8, 14, 15, 0.14)";
+  context.fillRect(x, y + height * 0.39, width, height * 0.15);
+  context.fillRect(x + width * 0.55, y, width * 0.12, height);
+
+  context.save();
+  context.strokeStyle = "rgba(192, 201, 193, 0.22)";
+  context.lineWidth = 2;
+  context.setLineDash([12, 14]);
+  context.beginPath();
+  context.moveTo(x, y + height * 0.465);
+  context.lineTo(x + width, y + height * 0.465);
+  context.moveTo(x + width * 0.61, y);
+  context.lineTo(x + width * 0.61, y + height);
+  context.stroke();
+  context.setLineDash([]);
+
+  context.strokeStyle = "rgba(190, 199, 190, 0.28)";
+  context.lineWidth = 1.4;
+  const cracks = [
+    [[0.08, 0.69], [0.12, 0.73], [0.1, 0.77], [0.16, 0.81]],
+    [[0.42, 0.23], [0.46, 0.27], [0.43, 0.31], [0.49, 0.34]],
+    [[0.84, 0.42], [0.8, 0.46], [0.84, 0.5], [0.79, 0.54]],
+    [[0.26, 0.47], [0.3, 0.5], [0.27, 0.54], [0.32, 0.57]],
+  ];
+  for (const crack of cracks) {
+    context.beginPath();
+    crack.forEach(([pointX, pointY], index) => {
+      const point = getMapPoint({ x: pointX, y: pointY });
+      if (index === 0) context.moveTo(point.x, point.y);
+      else context.lineTo(point.x, point.y);
+    });
+    context.stroke();
+  }
+  context.restore();
 }
 
 function drawSafeRoute() {
@@ -533,6 +601,32 @@ function drawToxicAreas(time) {
     context.beginPath();
     context.ellipse(x, y, radiusX, radiusY, 0, 0, Math.PI * 2);
     context.fill();
+
+    if (hazard.pattern === "fissures") {
+      const cracks = [
+        [[-0.9, -0.3], [-0.48, -0.12], [-0.26, -0.52], [0.02, -0.18], [0.39, -0.42]],
+        [[-0.55, 0.3], [-0.23, 0.08], [0.08, 0.44], [0.3, 0.12], [0.76, 0.28]],
+        [[-0.08, -0.08], [-0.2, 0.18], [0.06, 0.38], [0.17, 0.16]],
+      ];
+      context.save();
+      context.beginPath();
+      context.ellipse(x, y, radiusX, radiusY, 0, 0, Math.PI * 2);
+      context.clip();
+      context.strokeStyle = "rgba(228, 245, 160, 0.48)";
+      context.lineWidth = 1.4;
+      context.lineCap = "round";
+      for (const crack of cracks) {
+        context.beginPath();
+        crack.forEach(([offsetX, offsetY], pointIndex) => {
+          const pointX = x + offsetX * radiusX;
+          const pointY = y + offsetY * radiusY;
+          if (pointIndex === 0) context.moveTo(pointX, pointY);
+          else context.lineTo(pointX, pointY);
+        });
+        context.stroke();
+      }
+      context.restore();
+    }
 
     context.strokeStyle = "rgba(196, 240, 107, 0.8)";
     context.lineWidth = 1.5;
@@ -709,8 +803,8 @@ function updateFilter(delta) {
       hudInstruction.textContent = "Toxic ground! Move to clear ground to save your filter.";
     } else if (capacity <= 25) {
       hudInstruction.textContent = "Filter running low. Leave green pools and reach the EXIT.";
-    } else if (!level.safeRoute) {
-      hudInstruction.textContent = "Watch the amber sweeps. Time a gap, avoid green pools, and reach the EXIT.";
+    } else if (level.entryHint && !level.safeRoute) {
+      hudInstruction.textContent = level.entryHint;
     } else {
       hudInstruction.textContent = state.hasMoved
         ? "Stay on the dotted trail and steer around green pools."
@@ -753,7 +847,7 @@ function startGame() {
   hudInstruction.textContent = level.exit
     ? level.safeRoute
       ? "Use WASD or arrow keys to follow the trail to the EXIT."
-      : "Watch the amber sweeps. Time a gap, avoid green pools, and reach the EXIT."
+      : level.entryHint
     : "Use WASD or arrow keys to explore. Avoid green pools to save your filter.";
   const movingHazards = level.hazards.some((hazard) => hazard.motion);
   motionKey.hidden = !movingHazards;
