@@ -87,38 +87,44 @@
             <button class="text-button" type="button" data-action="menu">BACK TO MENU</button>
           </div>
           <h2 id="levels-title">Select a level</h2>
-          <p class="panel-intro">Every route is open. Start somewhere quiet or take on a tougher zone.</p>
+          <p class="panel-intro">Complete each route to unlock the next. Completed zones stay open for replay.</p>
           <div class="level-options" role="group" aria-label="Available levels">
             <button class="level-option is-selected" type="button" data-level="outskirts" aria-pressed="true">
               <span class="level-number">01</span>
               <span class="level-details"><strong>The Outskirts</strong><small>Open paths · A gentle start</small></span>
               <span class="difficulty low">LOW</span>
+              <span class="level-status" aria-label="Level status">UNLOCKED</span>
             </button>
             <button class="level-option" type="button" data-level="waterworks" aria-pressed="false">
               <span class="level-number">02</span>
               <span class="level-details"><strong>Old Waterworks</strong><small>More hazards · Watch your step</small></span>
               <span class="difficulty medium">MED</span>
+              <span class="level-status" aria-label="Level status">LOCKED</span>
             </button>
             <button class="level-option" type="button" data-level="dead-city" aria-pressed="false">
               <span class="level-number">03</span>
               <span class="level-details"><strong>Dead City</strong><small>Dangerous ground · Move quickly</small></span>
               <span class="difficulty high">HIGH</span>
+              <span class="level-status" aria-label="Level status">LOCKED</span>
             </button>
             <button class="level-option" type="button" data-level="storm-fringe" aria-pressed="false">
               <span class="level-number">04</span>
               <span class="level-details"><strong>Storm Fringe</strong><small>Shifting zones · Watch for warnings</small></span>
               <span class="difficulty high">HIGH</span>
+              <span class="level-status" aria-label="Level status">LOCKED</span>
             </button>
             <button class="level-option" type="button" data-level="the-core" aria-pressed="false">
               <span class="level-number">05</span>
               <span class="level-details"><strong>The Core</strong><small>Final extraction · Every hazard combined</small></span>
               <span class="difficulty extreme">EXTREME</span>
+              <span class="level-status" aria-label="Level status">LOCKED</span>
             </button>
           </div>
           <button class="panel-primary" type="button" data-action="play-level">
             <span>PLAY SELECTED LEVEL</span><span aria-hidden="true">→</span>
           </button>
           <p class="selection-note">Selected: <span class="selected-level-name">The Outskirts</span></p>
+          <p class="progress-summary" role="status" aria-live="polite">Progress saves on this device.</p>
         </div>
       </section>
 
@@ -176,7 +182,10 @@
           <p class="eyebrow"><span></span> EXTRACTION COMPLETE</p>
           <h2 class="completion-title">Safe and sound.</h2>
           <p class="completion-copy">You reached the exit. Your filter has <strong class="completion-filter">100%</strong> capacity left.</p>
-          <button class="panel-primary" type="button" data-action="menu">
+          <button class="panel-primary next-level-button" type="button" data-action="next-level" hidden>
+            <span class="next-level-label">NEXT LEVEL</span><span aria-hidden="true">→</span>
+          </button>
+          <button class="panel-secondary" type="button" data-action="menu">
             <span>RETURN TO MENU</span><span aria-hidden="true">→</span>
           </button>
         </div>

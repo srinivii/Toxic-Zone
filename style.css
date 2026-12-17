@@ -501,6 +501,18 @@ h1 span {
   background: rgba(196, 240, 107, 0.08);
 }
 
+.level-option.is-locked {
+  border-style: dashed;
+  color: #78847a;
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.level-option.is-locked:hover {
+  border-color: rgba(211, 227, 205, 0.14);
+  background: rgba(228, 238, 222, 0.035);
+}
+
 .level-number {
   color: #81917f;
   font-family: var(--mono);
@@ -549,6 +561,27 @@ h1 span {
   color: #f0a36f;
 }
 
+.level-status {
+  min-width: 62px;
+  padding: 5px 6px;
+  border: 1px solid rgba(138, 208, 184, 0.45);
+  color: #a9d8bd;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.06em;
+}
+
+.level-option.is-locked .level-status {
+  border-color: rgba(153, 165, 153, 0.32);
+  color: #899589;
+}
+
+.level-option.is-completed .level-status {
+  border-color: rgba(196, 240, 107, 0.58);
+  color: var(--acid);
+}
+
 .panel-primary {
   display: flex;
   width: 100%;
@@ -581,6 +614,18 @@ h1 span {
 
 .selected-level-name {
   color: #dce5d8;
+}
+
+.progress-summary {
+  margin: 8px 0 0;
+  color: #9eac9f;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+}
+
+.progress-summary.is-unsaved {
+  color: #f0a36f;
 }
 
 .instruction-list {
@@ -880,6 +925,28 @@ kbd {
 .completion-copy strong {
   color: var(--acid);
   font-family: var(--mono);
+}
+
+.panel-secondary {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding: 0 15px;
+  border: 1px solid rgba(220, 232, 214, 0.3);
+  background: transparent;
+  color: #dce5d8;
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.panel-secondary:hover {
+  border-color: var(--acid);
+  color: var(--acid);
 }
 
 .controls-separator {

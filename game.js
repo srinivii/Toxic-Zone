@@ -4,6 +4,8 @@ const introScreen = document.querySelector(".intro-screen");
 const gameScreen = document.querySelector(".game-screen");
 const panelScreens = [...document.querySelectorAll(".panel-screen")];
 const levelOptions = [...document.querySelectorAll(".level-option")];
+const levelOrder = levelOptions.map((option) => option.dataset.level);
+const progressStorageKey = "toxic-zone-progression-v1";
 const filterHud = document.querySelector(".filter-hud");
 const filterValue = document.querySelector(".filter-value");
 const filterFill = document.querySelector(".filter-fill");
@@ -16,6 +18,9 @@ const completionEyebrow = document.querySelector(".completion-card .eyebrow");
 const completionTitle = document.querySelector(".completion-title");
 const completionCopy = document.querySelector(".completion-copy");
 const completionFilter = document.querySelector(".completion-filter");
+const nextLevelButton = document.querySelector(".next-level-button");
+const nextLevelLabel = document.querySelector(".next-level-label");
+const progressSummary = document.querySelector(".progress-summary");
 const motionKey = document.querySelector(".motion-key");
 const motionHint = document.querySelector(".motion-hint");
 const stormStatus = document.querySelector(".storm-status");
@@ -195,6 +200,74 @@ const levels = {
     filterDrain: 13,
   },
 };
+
+let progressStorageAvailable = true;
+
+function loadCompletedLevels() {
+  try {
+    const savedProgress = window.localStorage.getItem(progressStorageKey);
+    if (!savedProgress) return new Set();
+
+    const parsedProgress = JSON.parse(savedProgress);
+    if (!Array.isArray(parsedProgress.completed)) {
+      throw new TypeError("Saved progression is missing its completed level list.");
+    }
+
+    const completed = new Set();
+    for (const levelId of levelOrder) {
+      if (!parsedProgress.completed.includes(levelId)) break;
+      completed.add(levelId);
+    }
+    return completed;
+  } catch (error) {
+    progressStorageAvailable = false;
+    console.error("Could not load saved Toxic Zone progression.", error);
+    return new Set();
+  }
+}
+
+const completedLevels = loadCompletedLevels();
+
+function isLevelUnlocked(levelId) {
+  const levelIndex = levelOrder.indexOf(levelId);
+  return levelIndex === 0 || completedLevels.has(levelOrder[levelIndex - 1]);
+}
+
+function saveCompletedLevels() {
+  try {
+    window.localStorage.setItem(progressStorageKey, JSON.stringify({
+      completed: levelOrder.filter((levelId) => completedLevels.has(levelId)),
+    }));
+    progressStorageAvailable = true;
+  } catch (error) {
+    progressStorageAvailable = false;
+    console.error("Could not save Toxic Zone progression.", error);
+  }
+}
+
+function updateLevelSelection() {
+  for (const option of levelOptions) {
+    const levelId = option.dataset.level;
+    const isCompleted = completedLevels.has(levelId);
+    const isUnlocked = isLevelUnlocked(levelId);
+    const status = isCompleted ? "COMPLETED" : isUnlocked ? "UNLOCKED" : "LOCKED";
+    option.disabled = !isUnlocked;
+    option.classList.toggle("is-locked", !isUnlocked);
+    option.classList.toggle("is-completed", isCompleted);
+    option.classList.toggle("is-selected", levelId === state.selectedLevel);
+    option.setAttribute("aria-pressed", String(levelId === state.selectedLevel));
+    option.querySelector(".level-status").textContent = status;
+    option.querySelector(".level-status").setAttribute("aria-label", `Level status: ${status.toLowerCase()}`);
+  }
+
+  const completedCount = completedLevels.size;
+  const nextLevelId = levelOrder.find((levelId) => isLevelUnlocked(levelId) && !completedLevels.has(levelId));
+  const summary = `${completedCount} / ${levelOrder.length} LEVELS COMPLETE`;
+  progressSummary.textContent = progressStorageAvailable
+    ? `${summary} · ${nextLevelId ? `${levels[nextLevelId].name.toUpperCase()} UNLOCKED` : "CAMPAIGN COMPLETE"}`
+    : `${summary} · PROGRESS SAVES ONLY FOR THIS SESSION`;
+  progressSummary.classList.toggle("is-unsaved", !progressStorageAvailable);
+}
 
 const state = {
   mode: "menu",
@@ -970,9 +1043,18 @@ function checkLevelExit() {
   const playerX = state.player.x * state.width;
   const playerY = state.player.y * state.height;
   if (Math.hypot(playerX - target.x, playerY - target.y) > (level.exitRadius ?? 23)) return;
+  completedLevels.add(state.selectedLevel);
+  saveCompletedLevels();
+  updateLevelSelection();
+  const nextLevelId = levelOrder[levelOrder.indexOf(state.selectedLevel) + 1];
+  const nextLevelUnlocked = nextLevelId && isLevelUnlocked(nextLevelId);
+  nextLevelButton.hidden = !nextLevelUnlocked;
+  if (nextLevelUnlocked) {
+    nextLevelLabel.textContent = `NEXT LEVEL · ${levels[nextLevelId].name.toUpperCase()}`;
+  }
   completionFilter.textContent = `${Math.round(state.filterCapacity)}%`;
-  completionEyebrow.textContent = level.finalExtraction ? "CORE EXTRACTION SECURED" : "EXTRACTION COMPLETE";
-  completionTitle.textContent = level.finalExtraction ? "You made it out." : "Safe and sound.";
+  completionEyebrow.textContent = level.finalExtraction ? "ALL FIVE LEVELS COMPLETE" : "EXTRACTION COMPLETE";
+  completionTitle.textContent = level.finalExtraction ? "Campaign complete." : "Safe and sound.";
   completionCopy.replaceChildren(
     document.createTextNode(level.finalExtraction ? "Final extraction secured. Filter remaining: " : "You reached the exit. Your filter has "),
     completionFilter,
@@ -1057,6 +1139,7 @@ function showScreen(screen) {
 }
 
 function startGame() {
+  if (!isLevelUnlocked(state.selectedLevel)) return;
   const bounds = getArenaRect();
   const level = levels[state.selectedLevel];
   state.levelStartTime = state.time;
@@ -1086,21 +1169,22 @@ function startGame() {
 }
 
 function selectLevel(levelId) {
-  if (!levels[levelId]) return;
+  if (!levels[levelId] || !isLevelUnlocked(levelId)) return;
   state.selectedLevel = levelId;
-  const selectedOption = levelOptions.find((option) => option.dataset.level === levelId);
-  for (const option of levelOptions) {
-    const isSelected = option === selectedOption;
-    option.classList.toggle("is-selected", isSelected);
-    option.setAttribute("aria-pressed", String(isSelected));
-  }
+  updateLevelSelection();
   selectedLevelName.textContent = levels[levelId].name;
-  state.selectedLevelIndex = String(levelOptions.indexOf(selectedOption) + 1).padStart(2, "0");
+  state.selectedLevelIndex = String(levelOrder.indexOf(levelId) + 1).padStart(2, "0");
 }
 
 function handleAction(action) {
   if (action === "play" || action === "play-level") {
     startGame();
+  } else if (action === "next-level") {
+    const nextLevelId = levelOrder[levelOrder.indexOf(state.selectedLevel) + 1];
+    if (nextLevelId && isLevelUnlocked(nextLevelId)) {
+      selectLevel(nextLevelId);
+      startGame();
+    }
   } else if (action === "levels" || action === "instructions") {
     showScreen(action);
   } else if (action === "menu") {
@@ -1131,6 +1215,7 @@ document.querySelectorAll("[data-action]").forEach((button) => {
 levelOptions.forEach((option) => {
   option.addEventListener("click", () => selectLevel(option.dataset.level));
 });
+updateLevelSelection();
 document.querySelector(".wordmark").addEventListener("click", (event) => {
   event.preventDefault();
   showScreen("menu");
