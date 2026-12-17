@@ -959,14 +959,22 @@ function drawToxicAreas(time) {
       context.restore();
     }
 
-    const glow = context.createRadialGradient(x, y, 0, x, y, Math.max(radiusX, radiusY));
-    glow.addColorStop(0, "rgba(196, 240, 107, 0.58)");
-    glow.addColorStop(0.62, "rgba(145, 197, 75, 0.32)");
-    glow.addColorStop(1, "rgba(145, 197, 75, 0)");
-    context.fillStyle = glow;
+    const effectTime = reducedMotion.matches ? 0 : time;
+    const pulse = (effectTime * 0.00035 + index * 0.36) % 1;
+    const haloScale = 1.42 + Math.sin(effectTime * 0.0015 + index) * 0.045;
+    const haloRadius = Math.max(radiusX, radiusY) * haloScale;
+    const glow = context.createRadialGradient(x, y, 0, x, y, haloRadius);
+    glow.addColorStop(0, "rgba(203, 255, 112, 0.62)");
+    glow.addColorStop(0.32, "rgba(142, 239, 115, 0.34)");
+    glow.addColorStop(0.7, "rgba(70, 218, 172, 0.15)");
+    glow.addColorStop(1, "rgba(70, 218, 172, 0)");
+    context.save();
+    context.globalAlpha = 0.9 + Math.sin(effectTime * 0.0015 + index) * 0.08;
     context.beginPath();
-    context.ellipse(x, y, radiusX, radiusY, 0, 0, Math.PI * 2);
+    context.ellipse(x, y, radiusX * haloScale, radiusY * haloScale, 0, 0, Math.PI * 2);
+    context.fillStyle = glow;
     context.fill();
+    context.restore();
 
     if (hazard.pattern === "fissures") {
       const cracks = [
@@ -1007,7 +1015,6 @@ function drawToxicAreas(time) {
       context.stroke();
     }
 
-    const pulse = (time * 0.00035 + index * 0.36) % 1;
     context.strokeStyle = `rgba(196, 240, 107, ${(1 - pulse) * 0.65})`;
     context.lineWidth = 1.5;
     context.beginPath();
@@ -1042,7 +1049,9 @@ function drawParticles(time, delta) {
     if (particle.y < 0) particle.y = 1;
     if (particle.x < 0) particle.x = 1;
     if (particle.x > 1) particle.x = 0;
-    context.globalAlpha = 0.18 + (Math.sin(time * 0.001 + particle.phase) + 1) * 0.2;
+    context.globalAlpha = reducedMotion.matches
+      ? 0.28
+      : 0.18 + (Math.sin(time * 0.001 + particle.phase) + 1) * 0.2;
     context.fillStyle = "#d1ed91";
     context.beginPath();
     context.arc(particle.x * state.width, particle.y * state.height, particle.size, 0, Math.PI * 2);
@@ -1055,27 +1064,66 @@ function drawPlayer() {
   if (!["playing", "paused", "complete", "lost"].includes(state.mode)) return;
   const x = state.player.x * state.width;
   const y = state.player.y * state.height;
+  const moving = !reducedMotion.matches
+    && state.mode === "playing"
+    && Math.hypot(state.player.velocityX, state.player.velocityY) > 18;
+  const animationTime = reducedMotion.matches ? 0 : state.time / 1000;
+  const stride = moving ? Math.sin(animationTime * 15) * 3.4 : Math.sin(animationTime * 2.4) * 0.45;
+  const bob = moving
+    ? Math.abs(Math.sin(animationTime * 15)) * 1.35
+    : Math.sin(animationTime * 2.4) * 0.55;
   context.save();
-  context.translate(x, y);
-
-  context.fillStyle = "rgba(2, 8, 6, 0.43)";
+  context.fillStyle = "rgba(2, 8, 6, 0.48)";
   context.beginPath();
-  context.ellipse(0, 2, 15, 4, 0, 0, Math.PI * 2);
+  context.ellipse(x, y + 2, 14 - bob * 0.6, 4, 0, 0, Math.PI * 2);
   context.fill();
 
-  context.fillStyle = "#b5d965";
-  context.fillRect(-8, -24, 16, 20);
-  context.fillStyle = "#dce7c4";
+  const aura = context.createRadialGradient(x, y - 16, 2, x, y - 16, 27);
+  aura.addColorStop(0, "rgba(104, 239, 193, 0.16)");
+  aura.addColorStop(1, "rgba(104, 239, 193, 0)");
+  context.fillStyle = aura;
+  context.beginPath();
+  context.arc(x, y - 16, 27, 0, Math.PI * 2);
+  context.fill();
+
+  context.translate(x, y - bob);
+  context.rotate(Math.max(-0.09, Math.min(0.09, state.player.velocityX / playerSpeed * 0.09)));
+  context.fillStyle = "#164f43";
+  context.fillRect(-10, -22, 5, 15);
+  context.fillStyle = "#277963";
+  context.fillRect(-7, -23, 14, 17);
+  context.fillStyle = "#b9f36c";
+  context.fillRect(-7, -23, 14, 3);
+  context.fillStyle = "#164f43";
+  context.fillRect(-7, -7, 14, 3);
+
+  context.fillStyle = "#9ce5c5";
+  context.fillRect(-6 + stride * 0.35, -5, 4, 7);
+  context.fillRect(2 - stride * 0.35, -5, 4, 7);
+  context.strokeStyle = "#83d9b8";
+  context.lineWidth = 3;
+  context.lineCap = "round";
+  context.beginPath();
+  context.moveTo(-7, -20);
+  context.lineTo(-10 - stride * 0.35, -12);
+  context.moveTo(7, -20);
+  context.lineTo(10 + stride * 0.35, -12);
+  context.stroke();
+
+  context.shadowColor = "rgba(89, 226, 190, 0.6)";
+  context.shadowBlur = 9;
+  const helmet = context.createLinearGradient(-7, -38, 7, -22);
+  helmet.addColorStop(0, "#e1f3c5");
+  helmet.addColorStop(1, "#8bd5b6");
+  context.fillStyle = helmet;
   context.beginPath();
   context.arc(0, -29, 8, 0, Math.PI * 2);
   context.fill();
-  context.fillStyle = "#738f53";
+  context.shadowBlur = 0;
+  context.fillStyle = "#174b45";
   context.fillRect(-7, -31, 14, 5);
-  context.fillStyle = "#17251a";
-  context.fillRect(-5, -30, 10, 2);
-  context.fillStyle = "#d9e7cb";
-  context.fillRect(-7, -5, 5, 6);
-  context.fillRect(2, -5, 5, 6);
+  context.fillStyle = "#c8ff8a";
+  context.fillRect(3, -30, 2, 2);
   context.restore();
 }
 
