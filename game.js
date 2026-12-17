@@ -10,6 +10,9 @@ const filterFill = document.querySelector(".filter-fill");
 const filterTrack = document.querySelector(".filter-track");
 const filterStatus = document.querySelector(".filter-status");
 const selectedLevelName = document.querySelector(".selected-level-name");
+const hudInstruction = document.querySelector(".hud-instruction");
+const completionCard = document.querySelector(".completion-card");
+const completionFilter = document.querySelector(".completion-filter");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const arena = {
   left: 0.055,
@@ -26,10 +29,28 @@ const playerFriction = 1900;
 const levels = {
   outskirts: {
     name: "The Outskirts",
+    mapRelative: true,
+    start: { x: 0.1, y: 0.82 },
+    exit: { x: 0.9, y: 0.24 },
+    safeRoute: [
+      { x: 0.1, y: 0.82 },
+      { x: 0.34, y: 0.82 },
+      { x: 0.34, y: 0.48 },
+      { x: 0.62, y: 0.48 },
+      { x: 0.62, y: 0.24 },
+      { x: 0.9, y: 0.24 },
+    ],
+    obstacles: [
+      { x: 0.14, y: 0.12, width: 0.13, height: 0.11 },
+      { x: 0.76, y: 0.05, width: 0.13, height: 0.09 },
+      { x: 0.47, y: 0.33, width: 0.12, height: 0.1 },
+      { x: 0.12, y: 0.53, width: 0.12, height: 0.13 },
+      { x: 0.77, y: 0.77, width: 0.15, height: 0.11 },
+    ],
     hazards: [
-      { x: 0.38, y: 0.7, radiusX: 0.075, radiusY: 0.042 },
-      { x: 0.69, y: 0.56, radiusX: 0.075, radiusY: 0.045 },
-      { x: 0.78, y: 0.84, radiusX: 0.105, radiusY: 0.055 },
+      { x: 0.18, y: 0.46, radiusX: 0.065, radiusY: 0.055 },
+      { x: 0.48, y: 0.88, radiusX: 0.075, radiusY: 0.06 },
+      { x: 0.82, y: 0.58, radiusX: 0.07, radiusY: 0.06 },
     ],
     filterDrain: 7,
   },
@@ -65,6 +86,7 @@ const state = {
   player: { x: 0.46, y: 0.79, velocityX: 0, velocityY: 0 },
   filterCapacity: 100,
   inToxicArea: false,
+  hasMoved: false,
   keys: new Set(),
   particles: [],
 };
@@ -84,6 +106,35 @@ function resizeCanvas() {
     speed: 0.3 + Math.random() * 0.7,
     phase: Math.random() * Math.PI * 2,
   }));
+}
+
+function getMapPoint(point) {
+  const bounds = getArenaRect();
+  const innerWidth = bounds.width - arena.wallThickness * 2;
+  const innerHeight = bounds.height - arena.wallThickness * 2;
+  return {
+    x: bounds.x + arena.wallThickness + innerWidth * point.x,
+    y: bounds.y + arena.wallThickness + innerHeight * point.y,
+  };
+}
+
+function getHazardBounds(hazard) {
+  if (levels[state.selectedLevel].mapRelative) {
+    const point = getMapPoint(hazard);
+    const bounds = getArenaRect();
+    return {
+      x: point.x,
+      y: point.y,
+      radiusX: hazard.radiusX * (bounds.width - arena.wallThickness * 2),
+      radiusY: hazard.radiusY * (bounds.height - arena.wallThickness * 2),
+    };
+  }
+  return {
+    x: hazard.x * state.width,
+    y: hazard.y * state.height,
+    radiusX: hazard.radiusX * state.width,
+    radiusY: hazard.radiusY * state.height,
+  };
 }
 
 function drawBuilding(x, baseY, width, height, color, windows = false) {
@@ -218,11 +269,11 @@ function drawBackground(time) {
   context.stroke();
 
   const hazards = levels[state.selectedLevel].hazards;
-  const hazard = hazards[hazards.length - 1];
-  const hazardX = hazard.x * width;
-  const hazardY = hazard.y * height;
-  const hazardWidth = hazard.radiusX * width;
-  const hazardHeight = hazard.radiusY * height;
+  const hazard = getHazardBounds(hazards[hazards.length - 1]);
+  const hazardX = hazard.x;
+  const hazardY = hazard.y;
+  const hazardWidth = hazard.radiusX;
+  const hazardHeight = hazard.radiusY;
   context.save();
   context.translate(hazardX, hazardY);
   context.scale(hazardWidth, hazardHeight);
@@ -255,6 +306,14 @@ function getObstacles() {
   const innerY = bounds.y + arena.wallThickness;
   const innerWidth = bounds.width - arena.wallThickness * 2;
   const innerHeight = bounds.height - arena.wallThickness * 2;
+  if (levels[state.selectedLevel].obstacles) {
+    return levels[state.selectedLevel].obstacles.map((obstacle) => ({
+      x: innerX + innerWidth * obstacle.x,
+      y: innerY + innerHeight * obstacle.y,
+      width: innerWidth * obstacle.width,
+      height: innerHeight * obstacle.height,
+    }));
+  }
   return [
     { x: innerX + innerWidth * 0.16, y: innerY + innerHeight * 0.17, width: innerWidth * 0.14, height: innerHeight * 0.12 },
     { x: innerX + innerWidth * 0.67, y: innerY + innerHeight * 0.14, width: innerWidth * 0.16, height: innerHeight * 0.13 },
@@ -300,6 +359,7 @@ function drawArena(time) {
     context.stroke();
   }
 
+  drawSafeRoute();
   drawToxicAreas(time);
 
   for (const obstacle of getObstacles()) {
@@ -343,16 +403,79 @@ function drawArena(time) {
   context.font = "9px monospace";
   context.fillText("PERIMETER 09", bounds.x + 20, bounds.y - 8);
   context.fillText(`ZONE ${state.selectedLevelIndex}`, bounds.x + bounds.width - 75, bounds.y - 8);
+  drawLevelMarkers();
+}
+
+function drawSafeRoute() {
+  const route = levels[state.selectedLevel].safeRoute;
+  if (!route) return;
+  const points = route.map(getMapPoint);
+  context.save();
+  context.setLineDash([8, 8]);
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.strokeStyle = "rgba(138, 208, 184, 0.72)";
+  context.lineWidth = 3;
+  context.beginPath();
+  points.forEach((point, index) => {
+    if (index === 0) context.moveTo(point.x, point.y);
+    else context.lineTo(point.x, point.y);
+  });
+  context.stroke();
+  context.setLineDash([]);
+  for (const point of points.slice(1, -1)) {
+    context.fillStyle = "rgba(200, 239, 211, 0.84)";
+    context.beginPath();
+    context.arc(point.x, point.y, 3, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.restore();
+}
+
+function drawLevelMarkers() {
+  const level = levels[state.selectedLevel];
+  if (!level.start || !level.exit) return;
+  const start = getMapPoint(level.start);
+  const exit = getMapPoint(level.exit);
+  context.save();
+  context.textAlign = "center";
+  context.font = "bold 9px monospace";
+  context.fillStyle = "rgba(9, 20, 15, 0.8)";
+  context.fillRect(start.x - 24, start.y - 52, 48, 15);
+  context.fillStyle = "#b5f1d7";
+  context.fillText("START", start.x, start.y - 41);
+  context.strokeStyle = "rgba(181, 241, 215, 0.9)";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.arc(start.x, start.y, 13, 0, Math.PI * 2);
+  context.stroke();
+  context.fillStyle = "rgba(181, 241, 215, 0.18)";
+  context.beginPath();
+  context.arc(start.x, start.y, 9, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = "rgba(9, 20, 15, 0.82)";
+  context.fillRect(exit.x - 20, exit.y - 42, 40, 16);
+  context.fillStyle = "#d4f78f";
+  context.fillText("EXIT", exit.x, exit.y - 30);
+  context.fillStyle = "rgba(196, 240, 107, 0.18)";
+  context.beginPath();
+  context.arc(exit.x, exit.y, 18, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = "#c4f06b";
+  context.lineWidth = 2;
+  context.strokeRect(exit.x - 9, exit.y - 14, 18, 28);
+  context.fillStyle = "#c4f06b";
+  context.beginPath();
+  context.arc(exit.x + 4, exit.y, 1.5, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
 }
 
 function drawToxicAreas(time) {
-  const { width, height } = state;
   const hazards = levels[state.selectedLevel].hazards;
   hazards.forEach((hazard, index) => {
-    const x = hazard.x * width;
-    const y = hazard.y * height;
-    const radiusX = hazard.radiusX * width;
-    const radiusY = hazard.radiusY * height;
+    const { x, y, radiusX, radiusY } = getHazardBounds(hazard);
     const glow = context.createRadialGradient(x, y, 0, x, y, Math.max(radiusX, radiusY));
     glow.addColorStop(0, "rgba(196, 240, 107, 0.58)");
     glow.addColorStop(0.62, "rgba(145, 197, 75, 0.32)");
@@ -403,7 +526,7 @@ function drawParticles(time, delta) {
 }
 
 function drawPlayer() {
-  if (state.mode !== "playing") return;
+  if (state.mode !== "playing" && state.mode !== "complete") return;
   const x = state.player.x * state.width;
   const y = state.player.y * state.height;
   context.save();
@@ -480,14 +603,30 @@ function updatePlayer(delta) {
   state.player.velocityY += Math.max(-maxChange, Math.min(maxChange, targetY - state.player.velocityY));
   movePlayerAxis("x", state.player.velocityX * seconds);
   movePlayerAxis("y", state.player.velocityY * seconds);
+  if (inputLength > 0) state.hasMoved = true;
+  checkLevelExit();
+}
+
+function checkLevelExit() {
+  const exit = levels[state.selectedLevel].exit;
+  if (!exit) return;
+  const target = getMapPoint(exit);
+  const playerX = state.player.x * state.width;
+  const playerY = state.player.y * state.height;
+  if (Math.hypot(playerX - target.x, playerY - target.y) > 23) return;
+  completionFilter.textContent = `${Math.round(state.filterCapacity)}%`;
+  showScreen("complete");
 }
 
 function updateFilter(delta) {
   if (state.mode !== "playing") return;
   const { hazards, filterDrain } = levels[state.selectedLevel];
+  const playerX = state.player.x * state.width;
+  const playerY = state.player.y * state.height;
   state.inToxicArea = hazards.some((hazard) => {
-    const distanceX = (state.player.x - hazard.x) / hazard.radiusX;
-    const distanceY = (state.player.y - hazard.y) / hazard.radiusY;
+    const bounds = getHazardBounds(hazard);
+    const distanceX = (playerX - bounds.x) / bounds.radiusX;
+    const distanceY = (playerY - bounds.y) / bounds.radiusY;
     return distanceX * distanceX + distanceY * distanceY <= 1;
   });
   if (state.inToxicArea) {
@@ -505,12 +644,24 @@ function updateFilter(delta) {
     : state.inToxicArea
       ? "TOXIC AREA — FILTER DRAINING"
       : "STAY CLEAR OF GREEN POOLS";
+  if (levels[state.selectedLevel].exit) {
+    hudInstruction.textContent = state.inToxicArea
+      ? "Toxic ground! Move to clear ground to save your filter."
+      : capacity <= 25
+        ? "Filter running low. Leave green pools and reach the EXIT."
+        : state.hasMoved
+          ? "Stay on the dotted trail and steer around green pools."
+          : "Use WASD or arrow keys to follow the trail to the EXIT.";
+  } else {
+    hudInstruction.textContent = "Use WASD or arrow keys to explore. Avoid green pools to save your filter.";
+  }
 }
 
 function showScreen(screen) {
   state.mode = screen;
   introScreen.hidden = screen !== "menu";
-  gameScreen.hidden = screen !== "playing";
+  gameScreen.hidden = screen !== "playing" && screen !== "complete";
+  completionCard.hidden = screen !== "complete";
   for (const panel of panelScreens) {
     panel.hidden = panel.dataset.screen !== screen;
   }
@@ -523,15 +674,21 @@ function showScreen(screen) {
 
 function startGame() {
   const bounds = getArenaRect();
+  const level = levels[state.selectedLevel];
+  const start = level.start ? getMapPoint(level.start) : null;
   state.player = {
-    x: (bounds.x + arena.wallThickness + (bounds.width - arena.wallThickness * 2) * 0.12) / state.width,
-    y: (bounds.y + bounds.height * 0.53) / state.height,
+    x: (start?.x ?? bounds.x + arena.wallThickness + (bounds.width - arena.wallThickness * 2) * 0.12) / state.width,
+    y: (start?.y ?? bounds.y + bounds.height * 0.53) / state.height,
     velocityX: 0,
     velocityY: 0,
   };
   state.filterCapacity = 100;
   state.inToxicArea = false;
+  state.hasMoved = false;
   document.querySelector(".hud-objective").textContent = levels[state.selectedLevel].name;
+  hudInstruction.textContent = level.exit
+    ? "Use WASD or arrow keys to follow the trail to the EXIT."
+    : "Use WASD or arrow keys to explore. Avoid green pools to save your filter.";
   showScreen("playing");
   updateFilter(0);
 }
@@ -565,7 +722,7 @@ function render(timestamp) {
   state.time = timestamp;
   updatePlayer(delta);
   updateFilter(delta);
-  if (state.mode === "playing") {
+  if (state.mode === "playing" || state.mode === "complete") {
     drawArena(timestamp);
   } else {
     drawBackground(timestamp);

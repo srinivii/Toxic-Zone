@@ -698,6 +698,14 @@ kbd {
   font-size: 15px;
 }
 
+.hud-instruction {
+  max-width: 290px;
+  margin: 7px 0 0;
+  color: #b7c8b3;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
 .filter-hud {
   width: min(230px, 30vw);
   padding: 11px 13px;
@@ -788,6 +796,49 @@ kbd {
   margin-left: 5px;
 }
 
+.completion-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(390px, calc(100vw - 48px));
+  padding: 27px;
+  border: 1px solid rgba(196, 240, 107, 0.6);
+  background: rgba(9, 21, 17, 0.96);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55), 0 0 35px rgba(196, 240, 107, 0.1);
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+  animation: card-arrive 260ms ease both;
+}
+
+.completion-card[hidden] {
+  display: none;
+}
+
+.completion-card .eyebrow {
+  margin: 0 0 12px;
+  color: var(--acid);
+}
+
+.completion-card h2 {
+  margin: 0;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 31px;
+  font-weight: 500;
+  letter-spacing: -0.05em;
+}
+
+.completion-copy {
+  margin: 10px 0 0;
+  color: #aab6a9;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.completion-copy strong {
+  color: var(--acid);
+  font-family: var(--mono);
+}
+
 .controls-separator {
   width: 1px;
   height: 15px;
@@ -810,6 +861,11 @@ kbd {
 @keyframes arrive {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes card-arrive {
+  from { opacity: 0; transform: translate(-50%, -46%); }
+  to { opacity: 1; transform: translate(-50%, -50%); }
 }
 
 @media (max-width: 700px) {
@@ -904,6 +960,11 @@ kbd {
     flex-wrap: wrap;
     max-width: 100%;
     line-height: 1.8;
+  }
+
+  .hud-instruction {
+    max-width: 235px;
+    font-size: 9px;
   }
 
   .vignette {

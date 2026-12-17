@@ -145,6 +145,7 @@
           <div>
             <p class="hud-label">NOW EXPLORING</p>
             <p class="hud-objective">The Outskirts</p>
+            <p class="hud-instruction" aria-live="polite">Follow the trail to the EXIT. Green pools drain your filter.</p>
           </div>
           <div class="filter-hud" aria-label="Filter capacity">
             <div class="filter-label"><span>FILTER CAPACITY</span><strong class="filter-value">100%</strong></div>
@@ -158,7 +159,15 @@
         <div class="controls-hint">
           <span class="key-hint">W</span><span class="key-hint">A</span>
           <span class="key-hint">S</span><span class="key-hint">D</span>
-          <span>TO MOVE</span><span class="controls-separator"></span><span class="toxic-key" aria-hidden="true"></span><span>TOXIC AREA — FILTER DRAINS</span>
+          <span>OR ARROW KEYS TO MOVE</span><span class="controls-separator"></span><span class="toxic-key" aria-hidden="true"></span><span>GREEN POOL — FILTER DRAINS</span>
+        </div>
+        <div class="completion-card" role="status" aria-live="polite" hidden>
+          <p class="eyebrow"><span></span> EXTRACTION COMPLETE</p>
+          <h2>Safe and sound.</h2>
+          <p class="completion-copy">You reached the exit. Your filter has <strong class="completion-filter">100%</strong> capacity left.</p>
+          <button class="panel-primary" type="button" data-action="menu">
+            <span>RETURN TO MENU</span><span aria-hidden="true">→</span>
+          </button>
         </div>
       </section>
 
