@@ -530,6 +530,51 @@ h1 span {
   }
 }
 
+@media (max-height: 650px) and (max-width: 700px) {
+  .topbar {
+    top: 17px;
+  }
+
+  .intro-screen {
+    padding: 66px 6% 20px;
+  }
+
+  .eyebrow {
+    margin-bottom: 13px;
+  }
+
+  h1 {
+    font-size: clamp(58px, 12vw, 68px);
+  }
+
+  .intro-description {
+    max-width: 290px;
+    margin: 17px 0;
+    font-size: 11px;
+  }
+
+  .start-button {
+    min-width: 190px;
+    height: 46px;
+  }
+
+  .button-note {
+    margin-top: 9px;
+  }
+
+  .mission-card {
+    display: none;
+  }
+
+  .footer {
+    bottom: 14px;
+  }
+
+  .game-screen {
+    inset: 72px 6% 58px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
