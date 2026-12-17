@@ -13,6 +13,8 @@ const selectedLevelName = document.querySelector(".selected-level-name");
 const hudInstruction = document.querySelector(".hud-instruction");
 const completionCard = document.querySelector(".completion-card");
 const completionFilter = document.querySelector(".completion-filter");
+const motionKey = document.querySelector(".motion-key");
+const motionHint = document.querySelector(".motion-hint");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const arena = {
   left: 0.055,
@@ -56,12 +58,25 @@ const levels = {
   },
   waterworks: {
     name: "Old Waterworks",
-    hazards: [
-      { x: 0.34, y: 0.56, radiusX: 0.08, radiusY: 0.05 },
-      { x: 0.67, y: 0.57, radiusX: 0.08, radiusY: 0.05 },
-      { x: 0.62, y: 0.82, radiusX: 0.12, radiusY: 0.065 },
+    mapRelative: true,
+    start: { x: 0.1, y: 0.82 },
+    exit: { x: 0.9, y: 0.18 },
+    obstacles: [
+      { x: 0.18, y: 0.14, width: 0.14, height: 0.12 },
+      { x: 0.58, y: 0.12, width: 0.15, height: 0.13 },
+      { x: 0.39, y: 0.43, width: 0.15, height: 0.11 },
+      { x: 0.14, y: 0.56, width: 0.13, height: 0.12 },
+      { x: 0.76, y: 0.55, width: 0.13, height: 0.13 },
+      { x: 0.36, y: 0.76, width: 0.14, height: 0.11 },
     ],
-    filterDrain: 11,
+    hazards: [
+      { x: 0.3, y: 0.54, radiusX: 0.08, radiusY: 0.06, motion: { axis: "x", amplitude: 0.12, period: 6.4, phase: 0.3 } },
+      { x: 0.65, y: 0.32, radiusX: 0.11, radiusY: 0.05, motion: { axis: "y", amplitude: 0.1, period: 5.4, phase: 1.1 } },
+      { x: 0.52, y: 0.84, radiusX: 0.1, radiusY: 0.055 },
+      { x: 0.84, y: 0.68, radiusX: 0.075, radiusY: 0.055, motion: { axis: "x", amplitude: 0.055, period: 4.2, phase: 2.2 } },
+      { x: 0.39, y: 0.27, radiusX: 0.06, radiusY: 0.04 },
+    ],
+    filterDrain: 10,
   },
   "dead-city": {
     name: "Dead City",
@@ -120,7 +135,15 @@ function getMapPoint(point) {
 
 function getHazardBounds(hazard) {
   if (levels[state.selectedLevel].mapRelative) {
-    const point = getMapPoint(hazard);
+    let x = hazard.x;
+    let y = hazard.y;
+    if (hazard.motion && !reducedMotion.matches) {
+      const { axis, amplitude, period, phase } = hazard.motion;
+      const offset = Math.sin(state.time / 1000 * Math.PI * 2 / period + phase) * amplitude;
+      if (axis === "x") x += offset;
+      else y += offset;
+    }
+    const point = getMapPoint({ x, y });
     const bounds = getArenaRect();
     return {
       x: point.x,
@@ -476,6 +499,32 @@ function drawToxicAreas(time) {
   const hazards = levels[state.selectedLevel].hazards;
   hazards.forEach((hazard, index) => {
     const { x, y, radiusX, radiusY } = getHazardBounds(hazard);
+    if (hazard.motion) {
+      const center = getMapPoint(hazard);
+      const bounds = getArenaRect();
+      const travel = hazard.motion.amplitude * (hazard.motion.axis === "x"
+        ? bounds.width - arena.wallThickness * 2
+        : bounds.height - arena.wallThickness * 2);
+      const from = hazard.motion.axis === "x" ? { x: center.x - travel, y: center.y } : { x: center.x, y: center.y - travel };
+      const to = hazard.motion.axis === "x" ? { x: center.x + travel, y: center.y } : { x: center.x, y: center.y + travel };
+      context.save();
+      context.setLineDash([5, 5]);
+      context.strokeStyle = "rgba(255, 190, 96, 0.72)";
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(from.x, from.y);
+      context.lineTo(to.x, to.y);
+      context.stroke();
+      context.setLineDash([]);
+      context.fillStyle = "rgba(255, 190, 96, 0.95)";
+      for (const point of [from, to]) {
+        context.beginPath();
+        context.arc(point.x, point.y, 3, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.restore();
+    }
+
     const glow = context.createRadialGradient(x, y, 0, x, y, Math.max(radiusX, radiusY));
     glow.addColorStop(0, "rgba(196, 240, 107, 0.58)");
     glow.addColorStop(0.62, "rgba(145, 197, 75, 0.32)");
@@ -503,6 +552,16 @@ function drawToxicAreas(time) {
     context.arc(x - radiusX * 0.22, y - radiusY * 0.1, 2, 0, Math.PI * 2);
     context.arc(x + radiusX * 0.31, y + radiusY * 0.18, 1.5, 0, Math.PI * 2);
     context.fill();
+    if (hazard.motion) {
+      context.save();
+      context.fillStyle = "rgba(12, 20, 13, 0.82)";
+      context.fillRect(x - 24, y - radiusY - 17, 48, 13);
+      context.fillStyle = "#ffd08c";
+      context.textAlign = "center";
+      context.font = "bold 7px monospace";
+      context.fillText("MOVING", x, y - radiusY - 7);
+      context.restore();
+    }
   });
 }
 
@@ -644,14 +703,19 @@ function updateFilter(delta) {
     : state.inToxicArea
       ? "TOXIC AREA — FILTER DRAINING"
       : "STAY CLEAR OF GREEN POOLS";
-  if (levels[state.selectedLevel].exit) {
-    hudInstruction.textContent = state.inToxicArea
-      ? "Toxic ground! Move to clear ground to save your filter."
-      : capacity <= 25
-        ? "Filter running low. Leave green pools and reach the EXIT."
-        : state.hasMoved
-          ? "Stay on the dotted trail and steer around green pools."
-          : "Use WASD or arrow keys to follow the trail to the EXIT.";
+  const level = levels[state.selectedLevel];
+  if (level.exit) {
+    if (state.inToxicArea) {
+      hudInstruction.textContent = "Toxic ground! Move to clear ground to save your filter.";
+    } else if (capacity <= 25) {
+      hudInstruction.textContent = "Filter running low. Leave green pools and reach the EXIT.";
+    } else if (!level.safeRoute) {
+      hudInstruction.textContent = "Watch the amber sweeps. Time a gap, avoid green pools, and reach the EXIT.";
+    } else {
+      hudInstruction.textContent = state.hasMoved
+        ? "Stay on the dotted trail and steer around green pools."
+        : "Use WASD or arrow keys to follow the trail to the EXIT.";
+    }
   } else {
     hudInstruction.textContent = "Use WASD or arrow keys to explore. Avoid green pools to save your filter.";
   }
@@ -687,8 +751,13 @@ function startGame() {
   state.hasMoved = false;
   document.querySelector(".hud-objective").textContent = levels[state.selectedLevel].name;
   hudInstruction.textContent = level.exit
-    ? "Use WASD or arrow keys to follow the trail to the EXIT."
+    ? level.safeRoute
+      ? "Use WASD or arrow keys to follow the trail to the EXIT."
+      : "Watch the amber sweeps. Time a gap, avoid green pools, and reach the EXIT."
     : "Use WASD or arrow keys to explore. Avoid green pools to save your filter.";
+  const movingHazards = level.hazards.some((hazard) => hazard.motion);
+  motionKey.hidden = !movingHazards;
+  motionHint.hidden = !movingHazards;
   showScreen("playing");
   updateFilter(0);
 }

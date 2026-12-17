@@ -792,6 +792,18 @@ kbd {
   font-size: 8px;
 }
 
+.controls-hint .hazard-hint {
+  margin-left: 5px;
+}
+
+.motion-key {
+  width: 16px;
+  height: 0;
+  margin-left: 7px;
+  border-top: 2px dashed #ffc267;
+  box-shadow: 0 0 7px rgba(255, 194, 103, 0.55);
+}
+
 .controls-hint > span:last-child {
   margin-left: 5px;
 }
