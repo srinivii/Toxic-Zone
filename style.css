@@ -703,6 +703,12 @@ kbd {
   padding: 11px 13px;
   border: 1px solid rgba(207, 226, 205, 0.19);
   background: rgba(8, 18, 15, 0.68);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.filter-hud.is-toxic {
+  border-color: rgba(196, 240, 107, 0.68);
+  box-shadow: 0 0 18px rgba(145, 197, 75, 0.12);
 }
 
 .filter-label {
@@ -718,12 +724,12 @@ kbd {
 
 .filter-value {
   color: var(--acid);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
 }
 
 .filter-track {
-  height: 4px;
+  height: 6px;
   margin: 9px 0 7px;
   overflow: hidden;
   background: rgba(221, 231, 216, 0.16);

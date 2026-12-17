@@ -26,17 +26,29 @@ const playerFriction = 1900;
 const levels = {
   outskirts: {
     name: "The Outskirts",
-    hazard: { x: 0.78, y: 0.84, radiusX: 0.105, radiusY: 0.055 },
+    hazards: [
+      { x: 0.38, y: 0.7, radiusX: 0.075, radiusY: 0.042 },
+      { x: 0.69, y: 0.56, radiusX: 0.075, radiusY: 0.045 },
+      { x: 0.78, y: 0.84, radiusX: 0.105, radiusY: 0.055 },
+    ],
     filterDrain: 7,
   },
   waterworks: {
     name: "Old Waterworks",
-    hazard: { x: 0.62, y: 0.82, radiusX: 0.12, radiusY: 0.065 },
+    hazards: [
+      { x: 0.34, y: 0.56, radiusX: 0.08, radiusY: 0.05 },
+      { x: 0.67, y: 0.57, radiusX: 0.08, radiusY: 0.05 },
+      { x: 0.62, y: 0.82, radiusX: 0.12, radiusY: 0.065 },
+    ],
     filterDrain: 11,
   },
   "dead-city": {
     name: "Dead City",
-    hazard: { x: 0.84, y: 0.78, radiusX: 0.13, radiusY: 0.07 },
+    hazards: [
+      { x: 0.38, y: 0.54, radiusX: 0.085, radiusY: 0.052 },
+      { x: 0.62, y: 0.62, radiusX: 0.09, radiusY: 0.055 },
+      { x: 0.84, y: 0.78, radiusX: 0.13, radiusY: 0.07 },
+    ],
     filterDrain: 15,
   },
 };
@@ -205,7 +217,8 @@ function drawBackground(time) {
   context.lineTo(width * 0.93, height * 0.89);
   context.stroke();
 
-  const { hazard } = levels[state.selectedLevel];
+  const hazards = levels[state.selectedLevel].hazards;
+  const hazard = hazards[hazards.length - 1];
   const hazardX = hazard.x * width;
   const hazardY = hazard.y * height;
   const hazardWidth = hazard.radiusX * width;
@@ -251,7 +264,7 @@ function getObstacles() {
   ];
 }
 
-function drawArena() {
+function drawArena(time) {
   const { width, height } = state;
   const bounds = getArenaRect();
   const innerX = bounds.x + arena.wallThickness;
@@ -287,23 +300,7 @@ function drawArena() {
     context.stroke();
   }
 
-  const { hazard } = levels[state.selectedLevel];
-  const hazardX = hazard.x * width;
-  const hazardY = hazard.y * height;
-  const hazardWidth = hazard.radiusX * width;
-  const hazardHeight = hazard.radiusY * height;
-  context.save();
-  context.translate(hazardX, hazardY);
-  context.scale(hazardWidth, hazardHeight);
-  const toxicGlow = context.createRadialGradient(0, 0, 0.08, 0, 0, 1);
-  toxicGlow.addColorStop(0, "rgba(196, 240, 107, 0.72)");
-  toxicGlow.addColorStop(0.58, "rgba(145, 197, 75, 0.5)");
-  toxicGlow.addColorStop(1, "rgba(145, 197, 75, 0)");
-  context.fillStyle = toxicGlow;
-  context.beginPath();
-  context.ellipse(0, 0, 1, 1, 0, 0, Math.PI * 2);
-  context.fill();
-  context.restore();
+  drawToxicAreas(time);
 
   for (const obstacle of getObstacles()) {
     context.fillStyle = "rgba(0, 0, 0, 0.28)";
@@ -346,6 +343,44 @@ function drawArena() {
   context.font = "9px monospace";
   context.fillText("PERIMETER 09", bounds.x + 20, bounds.y - 8);
   context.fillText(`ZONE ${state.selectedLevelIndex}`, bounds.x + bounds.width - 75, bounds.y - 8);
+}
+
+function drawToxicAreas(time) {
+  const { width, height } = state;
+  const hazards = levels[state.selectedLevel].hazards;
+  hazards.forEach((hazard, index) => {
+    const x = hazard.x * width;
+    const y = hazard.y * height;
+    const radiusX = hazard.radiusX * width;
+    const radiusY = hazard.radiusY * height;
+    const glow = context.createRadialGradient(x, y, 0, x, y, Math.max(radiusX, radiusY));
+    glow.addColorStop(0, "rgba(196, 240, 107, 0.58)");
+    glow.addColorStop(0.62, "rgba(145, 197, 75, 0.32)");
+    glow.addColorStop(1, "rgba(145, 197, 75, 0)");
+    context.fillStyle = glow;
+    context.beginPath();
+    context.ellipse(x, y, radiusX, radiusY, 0, 0, Math.PI * 2);
+    context.fill();
+
+    context.strokeStyle = "rgba(196, 240, 107, 0.8)";
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.ellipse(x, y, radiusX * 0.72, radiusY * 0.72, 0, 0, Math.PI * 2);
+    context.stroke();
+
+    const pulse = (time * 0.00035 + index * 0.36) % 1;
+    context.strokeStyle = `rgba(196, 240, 107, ${(1 - pulse) * 0.65})`;
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.ellipse(x, y, radiusX * (0.25 + pulse * 0.72), radiusY * (0.25 + pulse * 0.72), 0, 0, Math.PI * 2);
+    context.stroke();
+
+    context.fillStyle = "rgba(218, 255, 139, 0.8)";
+    context.beginPath();
+    context.arc(x - radiusX * 0.22, y - radiusY * 0.1, 2, 0, Math.PI * 2);
+    context.arc(x + radiusX * 0.31, y + radiusY * 0.18, 1.5, 0, Math.PI * 2);
+    context.fill();
+  });
 }
 
 function drawParticles(time, delta) {
@@ -449,10 +484,12 @@ function updatePlayer(delta) {
 
 function updateFilter(delta) {
   if (state.mode !== "playing") return;
-  const { hazard, filterDrain } = levels[state.selectedLevel];
-  const distanceX = (state.player.x - hazard.x) / hazard.radiusX;
-  const distanceY = (state.player.y - hazard.y) / hazard.radiusY;
-  state.inToxicArea = distanceX * distanceX + distanceY * distanceY <= 1;
+  const { hazards, filterDrain } = levels[state.selectedLevel];
+  state.inToxicArea = hazards.some((hazard) => {
+    const distanceX = (state.player.x - hazard.x) / hazard.radiusX;
+    const distanceY = (state.player.y - hazard.y) / hazard.radiusY;
+    return distanceX * distanceX + distanceY * distanceY <= 1;
+  });
   if (state.inToxicArea) {
     state.filterCapacity = Math.max(0, state.filterCapacity - filterDrain * delta / 1000);
   }
@@ -462,6 +499,7 @@ function updateFilter(delta) {
   filterFill.style.width = `${capacity}%`;
   filterTrack.setAttribute("aria-valuenow", String(capacity));
   filterHud.classList.toggle("is-low", capacity <= 25);
+  filterHud.classList.toggle("is-toxic", state.inToxicArea);
   filterStatus.textContent = capacity === 0
     ? "FILTER EMPTY — LEAVE THE AREA"
     : state.inToxicArea
@@ -528,7 +566,7 @@ function render(timestamp) {
   updatePlayer(delta);
   updateFilter(delta);
   if (state.mode === "playing") {
-    drawArena();
+    drawArena(timestamp);
   } else {
     drawBackground(timestamp);
   }
