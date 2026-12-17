@@ -11,6 +11,17 @@ const filterTrack = document.querySelector(".filter-track");
 const filterStatus = document.querySelector(".filter-status");
 const selectedLevelName = document.querySelector(".selected-level-name");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const arena = {
+  left: 0.055,
+  right: 0.945,
+  top: 0.22,
+  bottom: 0.91,
+  wallThickness: 14,
+};
+const playerRadius = 9;
+const playerSpeed = 235;
+const playerAcceleration = 1500;
+const playerFriction = 1900;
 
 const levels = {
   outskirts: {
@@ -33,12 +44,13 @@ const levels = {
 const state = {
   mode: "menu",
   selectedLevel: "outskirts",
+  selectedLevelIndex: "01",
   width: 0,
   height: 0,
   pixelRatio: 1,
   time: 0,
   lastFrame: 0,
-  player: { x: 0.46, y: 0.79 },
+  player: { x: 0.46, y: 0.79, velocityX: 0, velocityY: 0 },
   filterCapacity: 100,
   inToxicArea: false,
   keys: new Set(),
@@ -215,6 +227,127 @@ function drawBackground(time) {
   context.restore();
 }
 
+function getArenaRect() {
+  return {
+    x: state.width * arena.left,
+    y: state.height * arena.top,
+    width: state.width * (arena.right - arena.left),
+    height: state.height * (arena.bottom - arena.top),
+  };
+}
+
+function getObstacles() {
+  const bounds = getArenaRect();
+  const innerX = bounds.x + arena.wallThickness;
+  const innerY = bounds.y + arena.wallThickness;
+  const innerWidth = bounds.width - arena.wallThickness * 2;
+  const innerHeight = bounds.height - arena.wallThickness * 2;
+  return [
+    { x: innerX + innerWidth * 0.16, y: innerY + innerHeight * 0.17, width: innerWidth * 0.14, height: innerHeight * 0.12 },
+    { x: innerX + innerWidth * 0.67, y: innerY + innerHeight * 0.14, width: innerWidth * 0.16, height: innerHeight * 0.13 },
+    { x: innerX + innerWidth * 0.43, y: innerY + innerHeight * 0.39, width: innerWidth * 0.13, height: innerHeight * 0.17 },
+    { x: innerX + innerWidth * 0.18, y: innerY + innerHeight * 0.68, width: innerWidth * 0.14, height: innerHeight * 0.12 },
+    { x: innerX + innerWidth * 0.68, y: innerY + innerHeight * 0.65, width: innerWidth * 0.15, height: innerHeight * 0.13 },
+  ];
+}
+
+function drawArena() {
+  const { width, height } = state;
+  const bounds = getArenaRect();
+  const innerX = bounds.x + arena.wallThickness;
+  const innerY = bounds.y + arena.wallThickness;
+  const innerWidth = bounds.width - arena.wallThickness * 2;
+  const innerHeight = bounds.height - arena.wallThickness * 2;
+
+  context.fillStyle = "#101b15";
+  context.fillRect(0, 0, width, height);
+  const floor = context.createLinearGradient(0, innerY, 0, innerY + innerHeight);
+  floor.addColorStop(0, "#35432e");
+  floor.addColorStop(1, "#1a2a20");
+  context.fillStyle = floor;
+  context.fillRect(innerX, innerY, innerWidth, innerHeight);
+
+  context.save();
+  context.beginPath();
+  context.rect(innerX, innerY, innerWidth, innerHeight);
+  context.clip();
+  context.strokeStyle = "rgba(204, 220, 174, 0.07)";
+  context.lineWidth = 1;
+  const gridSize = Math.max(28, Math.min(42, innerWidth / 22));
+  for (let x = innerX; x <= innerX + innerWidth; x += gridSize) {
+    context.beginPath();
+    context.moveTo(x, innerY);
+    context.lineTo(x, innerY + innerHeight);
+    context.stroke();
+  }
+  for (let y = innerY; y <= innerY + innerHeight; y += gridSize) {
+    context.beginPath();
+    context.moveTo(innerX, y);
+    context.lineTo(innerX + innerWidth, y);
+    context.stroke();
+  }
+
+  const { hazard } = levels[state.selectedLevel];
+  const hazardX = hazard.x * width;
+  const hazardY = hazard.y * height;
+  const hazardWidth = hazard.radiusX * width;
+  const hazardHeight = hazard.radiusY * height;
+  context.save();
+  context.translate(hazardX, hazardY);
+  context.scale(hazardWidth, hazardHeight);
+  const toxicGlow = context.createRadialGradient(0, 0, 0.08, 0, 0, 1);
+  toxicGlow.addColorStop(0, "rgba(196, 240, 107, 0.72)");
+  toxicGlow.addColorStop(0.58, "rgba(145, 197, 75, 0.5)");
+  toxicGlow.addColorStop(1, "rgba(145, 197, 75, 0)");
+  context.fillStyle = toxicGlow;
+  context.beginPath();
+  context.ellipse(0, 0, 1, 1, 0, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+
+  for (const obstacle of getObstacles()) {
+    context.fillStyle = "rgba(0, 0, 0, 0.28)";
+    context.fillRect(obstacle.x + 5, obstacle.y + 7, obstacle.width, obstacle.height);
+    context.fillStyle = "#242f25";
+    context.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+    context.fillStyle = "#45513a";
+    context.fillRect(obstacle.x, obstacle.y, obstacle.width, 5);
+    context.strokeStyle = "rgba(191, 208, 155, 0.16)";
+    context.strokeRect(obstacle.x + 0.5, obstacle.y + 0.5, obstacle.width - 1, obstacle.height - 1);
+    context.fillStyle = "rgba(10, 20, 14, 0.5)";
+    context.fillRect(obstacle.x + obstacle.width * 0.2, obstacle.y + obstacle.height * 0.45, obstacle.width * 0.6, 2);
+  }
+  context.restore();
+
+  context.fillStyle = "#273329";
+  context.fillRect(bounds.x, bounds.y, bounds.width, arena.wallThickness);
+  context.fillRect(bounds.x, bounds.y + bounds.height - arena.wallThickness, bounds.width, arena.wallThickness);
+  context.fillRect(bounds.x, bounds.y, arena.wallThickness, bounds.height);
+  context.fillRect(bounds.x + bounds.width - arena.wallThickness, bounds.y, arena.wallThickness, bounds.height);
+  context.strokeStyle = "rgba(201, 218, 173, 0.24)";
+  context.lineWidth = 1;
+  context.strokeRect(bounds.x + 0.5, bounds.y + 0.5, bounds.width - 1, bounds.height - 1);
+  context.strokeStyle = "rgba(201, 218, 173, 0.13)";
+  context.beginPath();
+  for (let x = bounds.x + 22; x < bounds.x + bounds.width; x += 38) {
+    context.moveTo(x, bounds.y + 3);
+    context.lineTo(x, bounds.y + arena.wallThickness - 3);
+    context.moveTo(x, bounds.y + bounds.height - arena.wallThickness + 3);
+    context.lineTo(x, bounds.y + bounds.height - 3);
+  }
+  for (let y = bounds.y + 22; y < bounds.y + bounds.height; y += 38) {
+    context.moveTo(bounds.x + 3, y);
+    context.lineTo(bounds.x + arena.wallThickness - 3, y);
+    context.moveTo(bounds.x + bounds.width - arena.wallThickness + 3, y);
+    context.lineTo(bounds.x + bounds.width - 3, y);
+  }
+  context.stroke();
+  context.fillStyle = "rgba(204, 220, 174, 0.42)";
+  context.font = "9px monospace";
+  context.fillText("PERIMETER 09", bounds.x + 20, bounds.y - 8);
+  context.fillText(`ZONE ${state.selectedLevelIndex}`, bounds.x + bounds.width - 75, bounds.y - 8);
+}
+
 function drawParticles(time, delta) {
   context.save();
   for (const particle of state.particles) {
@@ -262,15 +395,56 @@ function drawPlayer() {
   context.restore();
 }
 
+function collidesWithObstacle(x, y) {
+  return getObstacles().some((obstacle) => {
+    const nearestX = Math.max(obstacle.x, Math.min(x, obstacle.x + obstacle.width));
+    const nearestY = Math.max(obstacle.y, Math.min(y, obstacle.y + obstacle.height));
+    const distanceX = x - nearestX;
+    const distanceY = y - nearestY;
+    return distanceX * distanceX + distanceY * distanceY < playerRadius * playerRadius;
+  });
+}
+
+function movePlayerAxis(axis, distance) {
+  if (distance === 0) return;
+  const bounds = getArenaRect();
+  const minX = bounds.x + arena.wallThickness + playerRadius;
+  const maxX = bounds.x + bounds.width - arena.wallThickness - playerRadius;
+  const minY = bounds.y + arena.wallThickness + playerRadius;
+  const maxY = bounds.y + bounds.height - arena.wallThickness - playerRadius;
+  const positionKey = axis === "x" ? "x" : "y";
+  const velocityKey = axis === "x" ? "velocityX" : "velocityY";
+  const previous = state.player[positionKey] * (axis === "x" ? state.width : state.height);
+  const next = Math.max(
+    axis === "x" ? minX : minY,
+    Math.min(axis === "x" ? maxX : maxY, previous + distance),
+  );
+  const playerX = axis === "x" ? next : state.player.x * state.width;
+  const playerY = axis === "y" ? next : state.player.y * state.height;
+  if (collidesWithObstacle(playerX, playerY)) {
+    state.player[velocityKey] = 0;
+    return;
+  }
+  state.player[positionKey] = next / (axis === "x" ? state.width : state.height);
+  if (next !== previous + distance) state.player[velocityKey] = 0;
+}
+
 function updatePlayer(delta) {
-  if (state.mode !== "playing" || state.keys.size === 0) return;
-  const speed = delta * 0.00016;
-  if (state.keys.has("arrowleft") || state.keys.has("a")) state.player.x -= speed;
-  if (state.keys.has("arrowright") || state.keys.has("d")) state.player.x += speed;
-  if (state.keys.has("arrowup") || state.keys.has("w")) state.player.y -= speed;
-  if (state.keys.has("arrowdown") || state.keys.has("s")) state.player.y += speed;
-  state.player.x = Math.max(0.05, Math.min(0.95, state.player.x));
-  state.player.y = Math.max(0.62, Math.min(0.88, state.player.y));
+  if (state.mode !== "playing") return;
+  const seconds = delta / 1000;
+  const horizontal = Number(state.keys.has("arrowright") || state.keys.has("d"))
+    - Number(state.keys.has("arrowleft") || state.keys.has("a"));
+  const vertical = Number(state.keys.has("arrowdown") || state.keys.has("s"))
+    - Number(state.keys.has("arrowup") || state.keys.has("w"));
+  const inputLength = Math.hypot(horizontal, vertical);
+  const targetX = inputLength ? horizontal / inputLength * playerSpeed : 0;
+  const targetY = inputLength ? vertical / inputLength * playerSpeed : 0;
+  const rate = inputLength ? playerAcceleration : playerFriction;
+  const maxChange = rate * seconds;
+  state.player.velocityX += Math.max(-maxChange, Math.min(maxChange, targetX - state.player.velocityX));
+  state.player.velocityY += Math.max(-maxChange, Math.min(maxChange, targetY - state.player.velocityY));
+  movePlayerAxis("x", state.player.velocityX * seconds);
+  movePlayerAxis("y", state.player.velocityY * seconds);
 }
 
 function updateFilter(delta) {
@@ -302,11 +476,21 @@ function showScreen(screen) {
   for (const panel of panelScreens) {
     panel.hidden = panel.dataset.screen !== screen;
   }
-  if (screen !== "playing") state.keys.clear();
+  if (screen !== "playing") {
+    state.keys.clear();
+    state.player.velocityX = 0;
+    state.player.velocityY = 0;
+  }
 }
 
 function startGame() {
-  state.player = { x: 0.46, y: 0.79 };
+  const bounds = getArenaRect();
+  state.player = {
+    x: (bounds.x + arena.wallThickness + (bounds.width - arena.wallThickness * 2) * 0.12) / state.width,
+    y: (bounds.y + bounds.height * 0.53) / state.height,
+    velocityX: 0,
+    velocityY: 0,
+  };
   state.filterCapacity = 100;
   state.inToxicArea = false;
   document.querySelector(".hud-objective").textContent = levels[state.selectedLevel].name;
@@ -324,6 +508,7 @@ function selectLevel(levelId) {
     option.setAttribute("aria-pressed", String(isSelected));
   }
   selectedLevelName.textContent = levels[levelId].name;
+  state.selectedLevelIndex = String(levelOptions.indexOf(selectedOption) + 1).padStart(2, "0");
 }
 
 function handleAction(action) {
@@ -342,7 +527,11 @@ function render(timestamp) {
   state.time = timestamp;
   updatePlayer(delta);
   updateFilter(delta);
-  drawBackground(timestamp);
+  if (state.mode === "playing") {
+    drawArena();
+  } else {
+    drawBackground(timestamp);
+  }
   drawParticles(timestamp, delta);
   drawPlayer();
   window.requestAnimationFrame(render);
