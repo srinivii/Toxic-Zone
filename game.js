@@ -11,6 +11,10 @@ const filterValue = document.querySelector(".filter-value");
 const filterFill = document.querySelector(".filter-fill");
 const filterTrack = document.querySelector(".filter-track");
 const filterStatus = document.querySelector(".filter-status");
+const scoreValue = document.querySelector(".score-value");
+const timerValue = document.querySelector(".timer-value");
+const timerHud = document.querySelector(".timer-hud");
+const timerNote = document.querySelector(".timer-note");
 const selectedLevelName = document.querySelector(".selected-level-name");
 const hudInstruction = document.querySelector(".hud-instruction");
 const completionCard = document.querySelector(".completion-card");
@@ -18,6 +22,8 @@ const completionEyebrow = document.querySelector(".completion-card .eyebrow");
 const completionTitle = document.querySelector(".completion-title");
 const completionCopy = document.querySelector(".completion-copy");
 const completionFilter = document.querySelector(".completion-filter");
+const levelScoreEarned = document.querySelector(".level-score-earned");
+const scoreBreakdown = document.querySelector(".score-breakdown");
 const nextLevelButton = document.querySelector(".next-level-button");
 const nextLevelLabel = document.querySelector(".next-level-label");
 const progressSummary = document.querySelector(".progress-summary");
@@ -28,7 +34,7 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const arena = {
   left: 0.055,
   right: 0.945,
-  top: 0.22,
+  top: 0.27,
   bottom: 0.91,
   wallThickness: 14,
 };
@@ -36,6 +42,13 @@ const playerRadius = 9;
 const playerSpeed = 235;
 const playerAcceleration = 1500;
 const playerFriction = 1900;
+const levelTimeLimit = 90;
+const scoreRewards = {
+  exit: 250,
+  levelComplete: 500,
+  filterPoint: 5,
+  timePoint: 2,
+};
 
 const levels = {
   outskirts: {
@@ -203,10 +216,10 @@ const levels = {
 
 let progressStorageAvailable = true;
 
-function loadCompletedLevels() {
+function loadProgress() {
   try {
     const savedProgress = window.localStorage.getItem(progressStorageKey);
-    if (!savedProgress) return new Set();
+    if (!savedProgress) return { completed: new Set(), score: 0 };
 
     const parsedProgress = JSON.parse(savedProgress);
     if (!Array.isArray(parsedProgress.completed)) {
@@ -218,25 +231,32 @@ function loadCompletedLevels() {
       if (!parsedProgress.completed.includes(levelId)) break;
       completed.add(levelId);
     }
-    return completed;
+    const savedScore = Number(parsedProgress.score);
+    return {
+      completed,
+      score: Number.isSafeInteger(savedScore) && savedScore >= 0 ? savedScore : 0,
+    };
   } catch (error) {
     progressStorageAvailable = false;
     console.error("Could not load saved Toxic Zone progression.", error);
-    return new Set();
+    return { completed: new Set(), score: 0 };
   }
 }
 
-const completedLevels = loadCompletedLevels();
+const savedProgress = loadProgress();
+const completedLevels = savedProgress.completed;
+let score = savedProgress.score;
 
 function isLevelUnlocked(levelId) {
   const levelIndex = levelOrder.indexOf(levelId);
   return levelIndex === 0 || completedLevels.has(levelOrder[levelIndex - 1]);
 }
 
-function saveCompletedLevels() {
+function saveProgress() {
   try {
     window.localStorage.setItem(progressStorageKey, JSON.stringify({
       completed: levelOrder.filter((levelId) => completedLevels.has(levelId)),
+      score,
     }));
     progressStorageAvailable = true;
   } catch (error) {
@@ -277,15 +297,38 @@ const state = {
   height: 0,
   pixelRatio: 1,
   time: 0,
+  timeRemaining: levelTimeLimit,
   lastFrame: 0,
   levelStartTime: 0,
   player: { x: 0.46, y: 0.79, velocityX: 0, velocityY: 0 },
   filterCapacity: 100,
+  levelScoreEarned: 0,
   inToxicArea: false,
   hasMoved: false,
   keys: new Set(),
   particles: [],
 };
+
+function formatCountdown(secondsRemaining) {
+  const totalSeconds = Math.ceil(secondsRemaining);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+function updateScoreHud() {
+  scoreValue.textContent = score.toLocaleString();
+}
+
+function updateCountdown(delta) {
+  if (state.mode !== "playing") return;
+  state.timeRemaining = Math.max(0, state.timeRemaining - delta / 1000);
+  timerValue.textContent = formatCountdown(state.timeRemaining);
+  const isExpired = state.timeRemaining === 0;
+  timerHud.classList.toggle("is-low", state.timeRemaining <= 15 && !isExpired);
+  timerHud.classList.toggle("is-expired", isExpired);
+  timerNote.textContent = isExpired ? "NO TIME BONUS · KEEP GOING" : "TIME BONUS ACTIVE";
+}
 
 function resizeCanvas() {
   const bounds = canvas.getBoundingClientRect();
@@ -524,11 +567,13 @@ function drawBackground(time) {
 }
 
 function getArenaRect() {
+  const top = state.height < 460 ? 0.57 : state.height < 650 ? 0.39 : arena.top;
+  const bottom = state.height < 460 ? arena.bottom : state.height < 650 ? 0.78 : 0.84;
   return {
     x: state.width * arena.left,
-    y: state.height * arena.top,
+    y: state.height * top,
     width: state.width * (arena.right - arena.left),
-    height: state.height * (arena.bottom - arena.top),
+    height: state.height * (bottom - top),
   };
 }
 
@@ -1043,9 +1088,14 @@ function checkLevelExit() {
   const playerX = state.player.x * state.width;
   const playerY = state.player.y * state.height;
   if (Math.hypot(playerX - target.x, playerY - target.y) > (level.exitRadius ?? 23)) return;
+  const filterBonus = Math.round(state.filterCapacity) * scoreRewards.filterPoint;
+  const timeBonus = Math.floor(state.timeRemaining) * scoreRewards.timePoint;
+  state.levelScoreEarned = scoreRewards.exit + scoreRewards.levelComplete + filterBonus + timeBonus;
+  score += state.levelScoreEarned;
   completedLevels.add(state.selectedLevel);
-  saveCompletedLevels();
+  saveProgress();
   updateLevelSelection();
+  updateScoreHud();
   const nextLevelId = levelOrder[levelOrder.indexOf(state.selectedLevel) + 1];
   const nextLevelUnlocked = nextLevelId && isLevelUnlocked(nextLevelId);
   nextLevelButton.hidden = !nextLevelUnlocked;
@@ -1053,6 +1103,8 @@ function checkLevelExit() {
     nextLevelLabel.textContent = `NEXT LEVEL · ${levels[nextLevelId].name.toUpperCase()}`;
   }
   completionFilter.textContent = `${Math.round(state.filterCapacity)}%`;
+  levelScoreEarned.textContent = `+${state.levelScoreEarned.toLocaleString()}`;
+  scoreBreakdown.textContent = `EXIT +${scoreRewards.exit} · LEVEL +${scoreRewards.levelComplete} · CLEAN FILTER +${filterBonus} · TIME +${timeBonus}`;
   completionEyebrow.textContent = level.finalExtraction ? "ALL FIVE LEVELS COMPLETE" : "EXTRACTION COMPLETE";
   completionTitle.textContent = level.finalExtraction ? "Campaign complete." : "Safe and sound.";
   completionCopy.replaceChildren(
@@ -1085,10 +1137,10 @@ function updateFilter(delta) {
   filterHud.classList.toggle("is-low", capacity <= 25);
   filterHud.classList.toggle("is-toxic", state.inToxicArea);
   filterStatus.textContent = capacity === 0
-    ? "FILTER EMPTY — LEAVE THE AREA"
+    ? "FILTER EMPTY · NO CLEAN BONUS"
     : state.inToxicArea
-      ? "TOXIC AREA — FILTER DRAINING"
-      : "STAY CLEAR OF GREEN POOLS";
+      ? "CONTAMINATION · CLEAN BONUS FALLING"
+      : `CLEAN FILTER BONUS +${capacity * scoreRewards.filterPoint} PTS`;
   const level = levels[state.selectedLevel];
   if (level.exit) {
     if (state.inToxicArea) {
@@ -1151,6 +1203,8 @@ function startGame() {
     velocityY: 0,
   };
   state.filterCapacity = 100;
+  state.timeRemaining = levelTimeLimit;
+  state.levelScoreEarned = 0;
   state.inToxicArea = false;
   state.hasMoved = false;
   document.querySelector(".hud-objective").textContent = levels[state.selectedLevel].name;
@@ -1165,6 +1219,8 @@ function startGame() {
   motionKey.hidden = !movingHazards;
   motionHint.hidden = !movingHazards;
   showScreen("playing");
+  updateCountdown(0);
+  updateScoreHud();
   updateFilter(0);
 }
 
@@ -1197,6 +1253,7 @@ function render(timestamp) {
   state.lastFrame = timestamp;
   state.time = timestamp;
   updateStormStatus();
+  updateCountdown(delta);
   updatePlayer(delta);
   updateFilter(delta);
   if (state.mode === "playing" || state.mode === "complete") {
@@ -1216,6 +1273,7 @@ levelOptions.forEach((option) => {
   option.addEventListener("click", () => selectLevel(option.dataset.level));
 });
 updateLevelSelection();
+updateScoreHud();
 document.querySelector(".wordmark").addEventListener("click", (event) => {
   event.preventDefault();
   showScreen("menu");

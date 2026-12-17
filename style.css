@@ -664,6 +664,11 @@ h1 span {
   color: #e8c477;
 }
 
+.score-symbol {
+  border-color: rgba(138, 208, 184, 0.55);
+  color: #8ad0b8;
+}
+
 .instruction-item h3 {
   margin: 0 0 4px;
   font-family: "Space Grotesk", sans-serif;
@@ -730,10 +735,17 @@ kbd {
 }
 
 .game-hud {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
+  gap: 12px;
+}
+
+.mission-hud {
+  max-width: 290px;
+  padding: 9px 11px;
+  border: 1px solid rgba(207, 226, 205, 0.14);
+  background: rgba(8, 18, 15, 0.88);
 }
 
 .hud-label {
@@ -753,6 +765,60 @@ kbd {
   color: #b7c8b3;
   font-size: 10px;
   line-height: 1.5;
+}
+
+.hud-metrics {
+  display: grid;
+  grid-template-columns: minmax(78px, 0.7fr) minmax(92px, 0.8fr) minmax(170px, 1.4fr);
+  align-items: stretch;
+  gap: 7px;
+}
+
+.hud-metric {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 9px 11px;
+  border: 1px solid rgba(207, 226, 205, 0.2);
+  background: rgba(8, 18, 15, 0.9);
+}
+
+.hud-metric-label {
+  color: #b6c1b4;
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.1em;
+}
+
+.score-value,
+.timer-value {
+  color: #dce5d8;
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.hud-metric-note {
+  overflow: hidden;
+  color: #8e9b8e;
+  font-family: var(--mono);
+  font-size: 6px;
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timer-hud.is-low .timer-value,
+.timer-hud.is-low .hud-metric-note {
+  color: #ffd08c;
+}
+
+.timer-hud.is-expired .timer-value,
+.timer-hud.is-expired .hud-metric-note {
+  color: #e78d72;
 }
 
 .storm-status {
@@ -783,10 +849,7 @@ kbd {
 }
 
 .filter-hud {
-  width: min(230px, 30vw);
-  padding: 11px 13px;
-  border: 1px solid rgba(207, 226, 205, 0.19);
-  background: rgba(8, 18, 15, 0.68);
+  width: auto;
   transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
@@ -850,6 +913,7 @@ kbd {
   cursor: pointer;
   font-size: 8px;
   pointer-events: auto;
+  white-space: nowrap;
 }
 
 .return-button:hover {
@@ -925,6 +989,31 @@ kbd {
 .completion-copy strong {
   color: var(--acid);
   font-family: var(--mono);
+}
+
+.score-recap {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  margin: 15px 0 0;
+  color: #aab6a9;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
+.score-recap strong {
+  color: var(--acid);
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.score-breakdown {
+  margin: 6px 0 0;
+  color: #96a397;
+  font-family: var(--mono);
+  font-size: 7px;
+  line-height: 1.6;
 }
 
 .panel-secondary {
@@ -1056,18 +1145,36 @@ kbd {
   .game-hud {
     display: grid;
     grid-template-columns: 1fr auto;
-    gap: 12px;
+    gap: 8px 10px;
+  }
+
+  .mission-hud {
+    grid-column: 1;
+    grid-row: 1;
+    padding: 7px 9px;
+  }
+
+  .hud-metrics {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.85fr) minmax(0, 1.5fr);
+    gap: 6px;
+  }
+
+  .hud-metric {
+    padding: 8px 9px;
   }
 
   .filter-hud {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    width: min(250px, 100%);
+    grid-column: auto;
+    grid-row: auto;
+    width: auto;
   }
 
   .return-button {
     grid-column: 2;
     grid-row: 1;
+    align-self: start;
   }
 
   .controls-hint {
@@ -1079,6 +1186,15 @@ kbd {
   .hud-instruction {
     max-width: 235px;
     font-size: 9px;
+  }
+
+  .hud-metric-label {
+    font-size: 6px;
+  }
+
+  .score-value,
+  .timer-value {
+    font-size: 13px;
   }
 
   .vignette {
@@ -1221,6 +1337,32 @@ kbd {
 
   .filter-hud {
     padding: 8px 10px;
+  }
+
+  .hud-metric {
+    padding: 7px;
+  }
+}
+
+@media (max-width: 430px) {
+  .hud-metric {
+    padding: 6px;
+  }
+
+  .filter-status,
+  .hud-metric-note {
+    font-size: 5px;
+    letter-spacing: 0;
+  }
+}
+
+@media (max-height: 460px) {
+  .hud-instruction {
+    display: none;
+  }
+
+  .controls-hint {
+    display: none;
   }
 }
 
