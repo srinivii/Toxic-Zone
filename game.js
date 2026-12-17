@@ -15,6 +15,7 @@ const completionCard = document.querySelector(".completion-card");
 const completionFilter = document.querySelector(".completion-filter");
 const motionKey = document.querySelector(".motion-key");
 const motionHint = document.querySelector(".motion-hint");
+const stormStatus = document.querySelector(".storm-status");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const arena = {
   left: 0.055,
@@ -108,6 +109,41 @@ const levels = {
     ],
     filterDrain: 12,
   },
+  "storm-fringe": {
+    name: "Storm Fringe",
+    mapRelative: true,
+    theme: "storm",
+    start: { x: 0.1, y: 0.88 },
+    exit: { x: 0.9, y: 0.12 },
+    entryHint: "Follow the amber outlines. Move before the toxic storm swells those zones.",
+    storm: {
+      period: 26000,
+      warningDuration: 5500,
+      activeDuration: 8000,
+      multiplier: 1.45,
+      fadeDuration: 1000,
+    },
+    obstacles: [
+      { x: 0.23, y: 0.12, width: 0.13, height: 0.13 },
+      { x: 0.52, y: 0.16, width: 0.12, height: 0.12 },
+      { x: 0.77, y: 0.16, width: 0.12, height: 0.13 },
+      { x: 0.12, y: 0.42, width: 0.12, height: 0.14 },
+      { x: 0.39, y: 0.4, width: 0.14, height: 0.12 },
+      { x: 0.65, y: 0.46, width: 0.13, height: 0.14 },
+      { x: 0.24, y: 0.7, width: 0.13, height: 0.12 },
+      { x: 0.57, y: 0.76, width: 0.12, height: 0.12 },
+    ],
+    hazards: [
+      { x: 0.27, y: 0.72, radiusX: 0.12, radiusY: 0.09, motion: { axis: "x", amplitude: 0.07, period: 6, phase: 0.2 }, stormAffected: true },
+      { x: 0.51, y: 0.5, radiusX: 0.12, radiusY: 0.08, motion: { axis: "y", amplitude: 0.08, period: 7, phase: 1.1 }, stormAffected: true },
+      { x: 0.77, y: 0.72, radiusX: 0.1, radiusY: 0.09, motion: { axis: "y", amplitude: 0.07, period: 6.6, phase: 2.2 }, stormAffected: true },
+      { x: 0.33, y: 0.29, radiusX: 0.11, radiusY: 0.08, motion: { axis: "x", amplitude: 0.06, period: 8.4, phase: 0.6 }, stormAffected: true },
+      { x: 0.72, y: 0.28, radiusX: 0.1, radiusY: 0.08, motion: { axis: "x", amplitude: 0.08, period: 7.7, phase: 1.8 }, stormAffected: true },
+      { x: 0.5, y: 0.9, radiusX: 0.13, radiusY: 0.07 },
+      { x: 0.91, y: 0.48, radiusX: 0.055, radiusY: 0.12, motion: { axis: "y", amplitude: 0.08, period: 9, phase: 2.7 } },
+    ],
+    filterDrain: 10,
+  },
 };
 
 const state = {
@@ -119,6 +155,7 @@ const state = {
   pixelRatio: 1,
   time: 0,
   lastFrame: 0,
+  levelStartTime: 0,
   player: { x: 0.46, y: 0.79, velocityX: 0, velocityY: 0 },
   filterCapacity: 100,
   inToxicArea: false,
@@ -154,6 +191,30 @@ function getMapPoint(point) {
   };
 }
 
+function getStormState() {
+  const storm = levels[state.selectedLevel].storm;
+  if (!storm) return null;
+
+  const cycle = Math.max(0, state.time - state.levelStartTime) % storm.period;
+  if (state.mode !== "playing" && state.mode !== "complete") {
+    return { phase: "calm", intensity: 0, cycle, remaining: storm.period - cycle };
+  }
+  if (cycle < storm.warningDuration) {
+    return { phase: "warning", intensity: 0, cycle, remaining: storm.warningDuration - cycle };
+  }
+
+  const activeTime = cycle - storm.warningDuration;
+  if (activeTime < storm.activeDuration) {
+    const fadeIn = Math.min(1, activeTime / storm.fadeDuration);
+    const fadeOut = Math.min(1, (storm.activeDuration - activeTime) / storm.fadeDuration);
+    const blend = Math.min(fadeIn, fadeOut);
+    const intensity = blend * blend * (3 - 2 * blend);
+    return { phase: "active", intensity, cycle, remaining: storm.activeDuration - activeTime };
+  }
+
+  return { phase: "calm", intensity: 0, cycle, remaining: storm.period - cycle };
+}
+
 function getHazardBounds(hazard) {
   if (levels[state.selectedLevel].mapRelative) {
     let x = hazard.x;
@@ -166,11 +227,15 @@ function getHazardBounds(hazard) {
     }
     const point = getMapPoint({ x, y });
     const bounds = getArenaRect();
+    const storm = getStormState();
+    const stormScale = hazard.stormAffected && storm?.phase === "active"
+      ? 1 + (levels[state.selectedLevel].storm.multiplier - 1) * storm.intensity
+      : 1;
     return {
       x: point.x,
       y: point.y,
-      radiusX: hazard.radiusX * (bounds.width - arena.wallThickness * 2),
-      radiusY: hazard.radiusY * (bounds.height - arena.wallThickness * 2),
+      radiusX: hazard.radiusX * (bounds.width - arena.wallThickness * 2) * stormScale,
+      radiusY: hazard.radiusY * (bounds.height - arena.wallThickness * 2) * stormScale,
     };
   }
   return {
@@ -369,7 +434,9 @@ function getObstacles() {
 
 function drawArena(time) {
   const { width, height } = state;
-  const isDeadCity = levels[state.selectedLevel].theme === "dead-city";
+  const theme = levels[state.selectedLevel].theme;
+  const isDeadCity = theme === "dead-city";
+  const isStormZone = theme === "storm";
   const bounds = getArenaRect();
   const innerX = bounds.x + arena.wallThickness;
   const innerY = bounds.y + arena.wallThickness;
@@ -379,8 +446,8 @@ function drawArena(time) {
   context.fillStyle = "#101b15";
   context.fillRect(0, 0, width, height);
   const floor = context.createLinearGradient(0, innerY, 0, innerY + innerHeight);
-  floor.addColorStop(0, isDeadCity ? "#393e3c" : "#35432e");
-  floor.addColorStop(1, isDeadCity ? "#202725" : "#1a2a20");
+  floor.addColorStop(0, isDeadCity ? "#393e3c" : isStormZone ? "#34413f" : "#35432e");
+  floor.addColorStop(1, isDeadCity ? "#202725" : isStormZone ? "#1a2829" : "#1a2a20");
   context.fillStyle = floor;
   context.fillRect(innerX, innerY, innerWidth, innerHeight);
 
@@ -388,7 +455,11 @@ function drawArena(time) {
   context.beginPath();
   context.rect(innerX, innerY, innerWidth, innerHeight);
   context.clip();
-  context.strokeStyle = isDeadCity ? "rgba(207, 216, 208, 0.06)" : "rgba(204, 220, 174, 0.07)";
+  context.strokeStyle = isDeadCity
+    ? "rgba(207, 216, 208, 0.06)"
+    : isStormZone
+      ? "rgba(181, 202, 195, 0.07)"
+      : "rgba(204, 220, 174, 0.07)";
   context.lineWidth = 1;
   const gridSize = Math.max(28, Math.min(42, innerWidth / 22));
   for (let x = innerX; x <= innerX + innerWidth; x += gridSize) {
@@ -405,6 +476,7 @@ function drawArena(time) {
   }
 
   if (isDeadCity) drawDeadCityDetails(innerX, innerY, innerWidth, innerHeight);
+  if (isStormZone) drawStormAtmosphere(innerX, innerY, innerWidth, innerHeight, time);
   drawSafeRoute();
   drawToxicAreas(time);
 
@@ -458,6 +530,37 @@ function drawArena(time) {
   context.fillText("PERIMETER 09", bounds.x + 20, bounds.y - 8);
   context.fillText(`ZONE ${state.selectedLevelIndex}`, bounds.x + bounds.width - 75, bounds.y - 8);
   drawLevelMarkers();
+}
+
+function drawStormAtmosphere(x, y, width, height, time) {
+  const storm = getStormState();
+  if (!storm) return;
+  const warning = storm.phase === "warning";
+  const intensity = warning ? 0.15 : storm.intensity;
+  context.fillStyle = `rgba(135, 163, 159, ${0.025 + intensity * 0.12})`;
+  context.fillRect(x, y, width, height);
+
+  context.save();
+  context.globalAlpha = warning ? 0.28 : 0.08 + intensity * 0.28;
+  context.strokeStyle = warning ? "#ffc267" : "#b2c8bc";
+  context.lineWidth = warning ? 1.5 : 2;
+  for (let band = 0; band < 5; band += 1) {
+    const offset = (time * 0.000035 + band * 0.23) % 1;
+    const startX = x + offset * width;
+    const startY = y + band * height * 0.19;
+    context.beginPath();
+    context.moveTo(startX, startY);
+    context.bezierCurveTo(
+      startX - width * 0.12,
+      startY + height * 0.06,
+      startX + width * 0.09,
+      startY + height * 0.11,
+      startX - width * 0.04,
+      startY + height * 0.16,
+    );
+    context.stroke();
+  }
+  context.restore();
 }
 
 function drawDeadCityDetails(x, y, width, height) {
@@ -565,6 +668,7 @@ function drawLevelMarkers() {
 
 function drawToxicAreas(time) {
   const hazards = levels[state.selectedLevel].hazards;
+  const storm = getStormState();
   hazards.forEach((hazard, index) => {
     const { x, y, radiusX, radiusY } = getHazardBounds(hazard);
     if (hazard.motion) {
@@ -590,6 +694,20 @@ function drawToxicAreas(time) {
         context.arc(point.x, point.y, 3, 0, Math.PI * 2);
         context.fill();
       }
+      context.restore();
+    }
+
+    if (hazard.stormAffected && storm?.phase === "warning") {
+      const forecastRadiusX = radiusX * levels[state.selectedLevel].storm.multiplier;
+      const forecastRadiusY = radiusY * levels[state.selectedLevel].storm.multiplier;
+      context.save();
+      context.setLineDash([7, 5]);
+      context.strokeStyle = "rgba(255, 194, 103, 0.94)";
+      context.lineWidth = 2;
+      context.beginPath();
+      context.ellipse(x, y, forecastRadiusX, forecastRadiusY, 0, 0, Math.PI * 2);
+      context.stroke();
+      context.setLineDash([]);
       context.restore();
     }
 
@@ -633,6 +751,13 @@ function drawToxicAreas(time) {
     context.beginPath();
     context.ellipse(x, y, radiusX * 0.72, radiusY * 0.72, 0, 0, Math.PI * 2);
     context.stroke();
+    if (hazard.stormAffected && storm?.phase === "active") {
+      context.strokeStyle = "rgba(255, 176, 112, 0.9)";
+      context.lineWidth = 2;
+      context.beginPath();
+      context.ellipse(x, y, radiusX * 1.02, radiusY * 1.02, 0, 0, Math.PI * 2);
+      context.stroke();
+    }
 
     const pulse = (time * 0.00035 + index * 0.36) % 1;
     context.strokeStyle = `rgba(196, 240, 107, ${(1 - pulse) * 0.65})`;
@@ -815,6 +940,22 @@ function updateFilter(delta) {
   }
 }
 
+function updateStormStatus() {
+  const storm = getStormState();
+  stormStatus.hidden = !storm;
+  stormStatus.classList.toggle("is-warning", storm?.phase === "warning");
+  stormStatus.classList.toggle("is-active", storm?.phase === "active");
+  stormStatus.classList.toggle("is-calm", storm?.phase === "calm");
+  if (!storm) return;
+
+  const seconds = Math.ceil(storm.remaining / 1000);
+  stormStatus.textContent = storm.phase === "warning"
+    ? `STORM WARNING · ZONES EXPAND IN ${seconds}s`
+    : storm.phase === "active"
+      ? "TOXIC STORM · CONTAMINATION EXPANDED"
+      : `STORM CALM · NEXT SURGE IN ${seconds}s`;
+}
+
 function showScreen(screen) {
   state.mode = screen;
   introScreen.hidden = screen !== "menu";
@@ -833,6 +974,7 @@ function showScreen(screen) {
 function startGame() {
   const bounds = getArenaRect();
   const level = levels[state.selectedLevel];
+  state.levelStartTime = state.time;
   const start = level.start ? getMapPoint(level.start) : null;
   state.player = {
     x: (start?.x ?? bounds.x + arena.wallThickness + (bounds.width - arena.wallThickness * 2) * 0.12) / state.width,
@@ -883,6 +1025,7 @@ function render(timestamp) {
   const delta = Math.min(timestamp - state.lastFrame, 50);
   state.lastFrame = timestamp;
   state.time = timestamp;
+  updateStormStatus();
   updatePlayer(delta);
   updateFilter(delta);
   if (state.mode === "playing" || state.mode === "complete") {
