@@ -1,5 +1,5 @@
 const canvas = document.querySelector(".world");
-const context = canvas.getContext("2d");
+let context = canvas.getContext("2d");
 const introScreen = document.querySelector(".intro-screen");
 const gameScreen = document.querySelector(".game-screen");
 const panelScreens = [...document.querySelectorAll(".panel-screen")];
@@ -59,6 +59,7 @@ const scoreRewards = {
   filterPoint: 5,
   timePoint: 2,
 };
+let arenaCache = null;
 
 const levels = {
   outskirts: {
@@ -357,6 +358,7 @@ function resizeCanvas() {
   canvas.width = Math.round(state.width * state.pixelRatio);
   canvas.height = Math.round(state.height * state.pixelRatio);
   context.setTransform(state.pixelRatio, 0, 0, state.pixelRatio, 0, 0);
+  arenaCache = null;
   state.particles = Array.from({ length: Math.round(state.width / 16) }, () => ({
     x: Math.random(),
     y: Math.random(),
@@ -621,6 +623,30 @@ function getObstacles() {
 }
 
 function drawArena(time) {
+  const cache = getArenaCache();
+  const bounds = getArenaRect();
+  const innerX = bounds.x + arena.wallThickness;
+  const innerY = bounds.y + arena.wallThickness;
+  const innerWidth = bounds.width - arena.wallThickness * 2;
+  const innerHeight = bounds.height - arena.wallThickness * 2;
+
+  context.drawImage(cache.floor.canvas, 0, 0, state.width, state.height);
+  context.save();
+  context.beginPath();
+  context.rect(innerX, innerY, innerWidth, innerHeight);
+  context.clip();
+  if (levels[state.selectedLevel].theme === "storm") {
+    drawStormAtmosphere(innerX, innerY, innerWidth, innerHeight, time);
+  }
+  context.drawImage(cache.route.canvas, 0, 0, state.width, state.height);
+  drawToxicAreas(time);
+  context.drawImage(cache.obstacles.canvas, 0, 0, state.width, state.height);
+  context.drawImage(cache.stations.canvas, 0, 0, state.width, state.height);
+  context.restore();
+  context.drawImage(cache.perimeter.canvas, 0, 0, state.width, state.height);
+}
+
+function drawArenaFloor() {
   const { width, height } = state;
   const theme = levels[state.selectedLevel].theme;
   const isDeadCity = theme === "dead-city";
@@ -664,10 +690,11 @@ function drawArena(time) {
   }
 
   if (isDeadCity) drawDeadCityDetails(innerX, innerY, innerWidth, innerHeight);
-  if (isStormZone) drawStormAtmosphere(innerX, innerY, innerWidth, innerHeight, time);
-  drawSafeRoute();
-  drawToxicAreas(time);
+  context.restore();
+}
 
+function drawArenaObstacles() {
+  const isDeadCity = levels[state.selectedLevel].theme === "dead-city";
   for (const obstacle of getObstacles()) {
     context.fillStyle = "rgba(0, 0, 0, 0.28)";
     context.fillRect(obstacle.x + 5, obstacle.y + 7, obstacle.width, obstacle.height);
@@ -688,9 +715,9 @@ function drawArena(time) {
       context.stroke();
     }
   }
-  drawSafeStations();
-  context.restore();
+}
 
+function drawArenaPerimeter(bounds) {
   context.fillStyle = "#273329";
   context.fillRect(bounds.x, bounds.y, bounds.width, arena.wallThickness);
   context.fillRect(bounds.x, bounds.y + bounds.height - arena.wallThickness, bounds.width, arena.wallThickness);
@@ -719,6 +746,62 @@ function drawArena(time) {
   context.fillText("PERIMETER 09", bounds.x + 20, bounds.y - 8);
   context.fillText(`ZONE ${state.selectedLevelIndex}`, bounds.x + bounds.width - 75, bounds.y - 8);
   drawLevelMarkers();
+}
+
+function drawIntoArenaLayer(layer, draw) {
+  const previousContext = context;
+  context = layer.context;
+  try {
+    draw();
+  } finally {
+    context = previousContext;
+  }
+}
+
+function createArenaLayer() {
+  const layerCanvas = document.createElement("canvas");
+  layerCanvas.width = Math.round(state.width * state.pixelRatio);
+  layerCanvas.height = Math.round(state.height * state.pixelRatio);
+  const layerContext = layerCanvas.getContext("2d");
+  if (!layerContext) throw new Error("Unable to create the arena render cache.");
+  layerContext.setTransform(state.pixelRatio, 0, 0, state.pixelRatio, 0, 0);
+  return { canvas: layerCanvas, context: layerContext };
+}
+
+function getArenaCache() {
+  const stationIndex = (levels[state.selectedLevel].stations ?? []).indexOf(state.nearbyStation);
+  const key = [state.width, state.height, state.pixelRatio, state.selectedLevel, stationIndex].join(":");
+  if (arenaCache?.key === key) return arenaCache;
+
+  const bounds = getArenaRect();
+  const innerX = bounds.x + arena.wallThickness;
+  const innerY = bounds.y + arena.wallThickness;
+  const innerWidth = bounds.width - arena.wallThickness * 2;
+  const innerHeight = bounds.height - arena.wallThickness * 2;
+  const clipToArena = (draw) => {
+    context.save();
+    context.beginPath();
+    context.rect(innerX, innerY, innerWidth, innerHeight);
+    context.clip();
+    draw();
+    context.restore();
+  };
+  const cache = {
+    key,
+    floor: createArenaLayer(),
+    route: createArenaLayer(),
+    obstacles: createArenaLayer(),
+    stations: createArenaLayer(),
+    perimeter: createArenaLayer(),
+  };
+
+  drawIntoArenaLayer(cache.floor, drawArenaFloor);
+  drawIntoArenaLayer(cache.route, () => clipToArena(drawSafeRoute));
+  drawIntoArenaLayer(cache.obstacles, () => clipToArena(drawArenaObstacles));
+  drawIntoArenaLayer(cache.stations, () => clipToArena(drawSafeStations));
+  drawIntoArenaLayer(cache.perimeter, () => drawArenaPerimeter(bounds));
+  arenaCache = cache;
+  return cache;
 }
 
 function drawSafeStations() {
