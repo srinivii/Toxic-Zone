@@ -153,6 +153,10 @@
               <span class="instruction-symbol score-symbol" aria-hidden="true">+</span>
               <div><h3>Race for a high score</h3><p>Reach the exit and complete levels for points. Keep your filter full and beat the 90-second timer for bonuses. The run continues when time runs out.</p></div>
             </article>
+            <article class="instruction-item">
+              <span class="instruction-symbol station-symbol" aria-hidden="true">E</span>
+              <div><h3>Use safe stations</h3><p>When you find a cyan station, press <kbd>E</kbd> nearby to refill your filter and restore health.</p></div>
+            </article>
           </div>
           <button class="panel-primary" type="button" data-action="play">
             <span>GOT IT — LET'S PLAY</span><span aria-hidden="true">→</span>
@@ -179,12 +183,20 @@
               <strong class="timer-value">01:30</strong>
               <span class="hud-metric-note timer-note">TIME BONUS ACTIVE</span>
             </div>
+            <div class="hud-metric health-hud" aria-label="Health">
+              <div class="filter-label"><span>HEALTH</span><strong class="health-value">100%</strong></div>
+              <div class="filter-track health-track" role="progressbar" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+                <span class="health-fill"></span>
+              </div>
+              <span class="health-status">HEALTH STABLE</span>
+            </div>
             <div class="hud-metric filter-hud" aria-label="Filter capacity">
               <div class="filter-label"><span>FILTER LEFT</span><strong class="filter-value">100%</strong></div>
               <div class="filter-track" role="progressbar" aria-label="Filter capacity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
                 <span class="filter-fill"></span>
               </div>
               <span class="filter-status">FILTER PRESERVED · CLEAN BONUS</span>
+              <span class="station-prompt" role="status" aria-live="polite" hidden></span>
             </div>
           </div>
           <button class="return-button" type="button" data-action="menu">MAIN MENU</button>
@@ -193,6 +205,7 @@
           <span class="key-hint">W</span><span class="key-hint">A</span>
           <span class="key-hint">S</span><span class="key-hint">D</span>
           <span>OR ARROW KEYS TO MOVE</span><span class="controls-separator"></span><span class="toxic-key" aria-hidden="true"></span><span class="hazard-hint">GREEN POOL — FILTER DRAINS</span><span class="motion-key" aria-hidden="true" hidden></span><span class="motion-hint" hidden>AMBER TRACKS SWEEP</span>
+          <span class="station-key" aria-hidden="true">E</span><span class="station-hint">REFILL AT SAFE STATION</span>
         </div>
         <div class="completion-card" role="status" aria-live="polite" hidden>
           <p class="eyebrow"><span></span> EXTRACTION COMPLETE</p>
@@ -202,6 +215,17 @@
           <p class="score-breakdown">EXIT +250 · LEVEL +500 · CLEAN FILTER +500 · TIME +180</p>
           <button class="panel-primary next-level-button" type="button" data-action="next-level" hidden>
             <span class="next-level-label">NEXT LEVEL</span><span aria-hidden="true">→</span>
+          </button>
+          <button class="panel-secondary" type="button" data-action="menu">
+            <span>RETURN TO MENU</span><span aria-hidden="true">→</span>
+          </button>
+        </div>
+        <div class="game-over-card" role="status" aria-live="polite" hidden>
+          <p class="eyebrow"><span></span> SURVIVAL FAILED</p>
+          <h2>Air supply lost.</h2>
+          <p class="game-over-copy">Health reached zero after your filter ran empty in a contaminated zone. Find a cyan safe station and press E to restore both.</p>
+          <button class="panel-primary" type="button" data-action="retry-level">
+            <span>RETRY THIS LEVEL</span><span aria-hidden="true">↻</span>
           </button>
           <button class="panel-secondary" type="button" data-action="menu">
             <span>RETURN TO MENU</span><span aria-hidden="true">→</span>

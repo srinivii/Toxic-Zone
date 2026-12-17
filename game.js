@@ -11,6 +11,12 @@ const filterValue = document.querySelector(".filter-value");
 const filterFill = document.querySelector(".filter-fill");
 const filterTrack = document.querySelector(".filter-track");
 const filterStatus = document.querySelector(".filter-status");
+const healthHud = document.querySelector(".health-hud");
+const healthValue = document.querySelector(".health-value");
+const healthFill = document.querySelector(".health-fill");
+const healthTrack = document.querySelector(".health-track");
+const healthStatus = document.querySelector(".health-status");
+const stationPrompt = document.querySelector(".station-prompt");
 const scoreValue = document.querySelector(".score-value");
 const timerValue = document.querySelector(".timer-value");
 const timerHud = document.querySelector(".timer-hud");
@@ -18,6 +24,7 @@ const timerNote = document.querySelector(".timer-note");
 const selectedLevelName = document.querySelector(".selected-level-name");
 const hudInstruction = document.querySelector(".hud-instruction");
 const completionCard = document.querySelector(".completion-card");
+const gameOverCard = document.querySelector(".game-over-card");
 const completionEyebrow = document.querySelector(".completion-card .eyebrow");
 const completionTitle = document.querySelector(".completion-title");
 const completionCopy = document.querySelector(".completion-copy");
@@ -43,6 +50,8 @@ const playerSpeed = 235;
 const playerAcceleration = 1500;
 const playerFriction = 1900;
 const levelTimeLimit = 90;
+const stationInteractionRadius = 36;
+const healthDrainRate = 14;
 const scoreRewards = {
   exit: 250,
   levelComplete: 500,
@@ -76,6 +85,7 @@ const levels = {
       { x: 0.48, y: 0.88, radiusX: 0.075, radiusY: 0.06 },
       { x: 0.82, y: 0.58, radiusX: 0.07, radiusY: 0.06 },
     ],
+    stations: [{ x: 0.62, y: 0.48 }],
     filterDrain: 7,
   },
   waterworks: {
@@ -99,6 +109,7 @@ const levels = {
       { x: 0.84, y: 0.68, radiusX: 0.075, radiusY: 0.055, motion: { axis: "x", amplitude: 0.055, period: 4.2, phase: 2.2 } },
       { x: 0.39, y: 0.27, radiusX: 0.06, radiusY: 0.04 },
     ],
+    stations: [{ x: 0.55, y: 0.64 }],
     filterDrain: 10,
   },
   "dead-city": {
@@ -128,6 +139,7 @@ const levels = {
       { x: 0.76, y: 0.23, radiusX: 0.12, radiusY: 0.12, pattern: "crater" },
       { x: 0.45, y: 0.63, radiusX: 0.19, radiusY: 0.04, pattern: "fissures" },
     ],
+    stations: [{ x: 0.88, y: 0.4 }],
     filterDrain: 12,
   },
   "storm-fringe": {
@@ -163,6 +175,7 @@ const levels = {
       { x: 0.5, y: 0.9, radiusX: 0.13, radiusY: 0.07 },
       { x: 0.91, y: 0.48, radiusX: 0.055, radiusY: 0.12, motion: { axis: "y", amplitude: 0.08, period: 9, phase: 2.7 } },
     ],
+    stations: [{ x: 0.53, y: 0.64 }],
     filterDrain: 10,
   },
   "the-core": {
@@ -210,6 +223,7 @@ const levels = {
       { x: 0.42, y: 0.3, radiusX: 0.12, radiusY: 0.075, stormAffected: true, pattern: "fissures" },
       { x: 0.68, y: 0.84, radiusX: 0.1, radiusY: 0.06, stormAffected: true },
     ],
+    stations: [{ x: 0.5, y: 0.69 }],
     filterDrain: 13,
   },
 };
@@ -302,6 +316,9 @@ const state = {
   levelStartTime: 0,
   player: { x: 0.46, y: 0.79, velocityX: 0, velocityY: 0 },
   filterCapacity: 100,
+  health: 100,
+  nearbyStation: null,
+  stationFeedbackUntil: 0,
   levelScoreEarned: 0,
   inToxicArea: false,
   hasMoved: false,
@@ -668,6 +685,7 @@ function drawArena(time) {
       context.stroke();
     }
   }
+  drawSafeStations();
   context.restore();
 
   context.fillStyle = "#273329";
@@ -698,6 +716,38 @@ function drawArena(time) {
   context.fillText("PERIMETER 09", bounds.x + 20, bounds.y - 8);
   context.fillText(`ZONE ${state.selectedLevelIndex}`, bounds.x + bounds.width - 75, bounds.y - 8);
   drawLevelMarkers();
+}
+
+function drawSafeStations() {
+  const stations = levels[state.selectedLevel].stations ?? [];
+  for (const station of stations) {
+    const point = getMapPoint(station);
+    const isNearby = state.nearbyStation === station;
+    context.save();
+    context.fillStyle = "rgba(9, 20, 15, 0.88)";
+    context.fillRect(point.x - 34, point.y - 30, 68, 13);
+    context.fillStyle = "#a9e3d2";
+    context.textAlign = "center";
+    context.font = "bold 7px monospace";
+    context.fillText("SAFE STATION", point.x, point.y - 21);
+    context.fillStyle = isNearby ? "rgba(138, 208, 184, 0.36)" : "rgba(138, 208, 184, 0.18)";
+    context.beginPath();
+    context.arc(point.x, point.y, isNearby ? 22 : 18, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = "rgba(138, 208, 184, 0.95)";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(point.x, point.y, 13, 0, Math.PI * 2);
+    context.stroke();
+    context.strokeRect(point.x - 6, point.y - 8, 12, 16);
+    context.beginPath();
+    context.moveTo(point.x - 3, point.y);
+    context.lineTo(point.x + 3, point.y);
+    context.moveTo(point.x, point.y - 3);
+    context.lineTo(point.x, point.y + 3);
+    context.stroke();
+    context.restore();
+  }
 }
 
 function drawStormAtmosphere(x, y, width, height, time) {
@@ -1077,6 +1127,7 @@ function updatePlayer(delta) {
   movePlayerAxis("x", state.player.velocityX * seconds);
   movePlayerAxis("y", state.player.velocityY * seconds);
   if (inputLength > 0) state.hasMoved = true;
+  updateNearbyStation();
   checkLevelExit();
 }
 
@@ -1115,6 +1166,68 @@ function checkLevelExit() {
   showScreen("complete");
 }
 
+function updateSurvivalHud() {
+  const capacity = Math.round(state.filterCapacity);
+  const health = Math.round(state.health);
+  filterValue.textContent = `${capacity}%`;
+  filterFill.style.width = `${capacity}%`;
+  filterTrack.setAttribute("aria-valuenow", String(capacity));
+  filterHud.classList.toggle("is-low", capacity <= 25);
+  filterHud.classList.toggle("is-toxic", state.inToxicArea);
+  filterStatus.textContent = capacity === 0
+    ? "FILTER EMPTY · REFILL AT STATION"
+    : capacity <= 25
+      ? "LOW FILTER · SEEK SAFE STATION"
+      : state.inToxicArea
+        ? "CONTAMINATION · FILTER DRAINING"
+        : `CLEAN FILTER BONUS +${capacity * scoreRewards.filterPoint} PTS`;
+
+  healthValue.textContent = `${health}%`;
+  healthFill.style.width = `${health}%`;
+  healthTrack.setAttribute("aria-valuenow", String(health));
+  healthHud.classList.toggle("is-low", health <= 25);
+  healthHud.classList.toggle("is-unfiltered", health === 0 && state.inToxicArea);
+  healthStatus.textContent = health === 0
+    ? "HEALTH DEPLETED"
+    : health <= 25
+      ? "CRITICAL · REFILL AT STATION"
+      : state.filterCapacity === 0 && state.inToxicArea
+        ? "UNFILTERED EXPOSURE"
+        : "HEALTH STABLE";
+}
+
+function updateNearbyStation() {
+  const playerX = state.player.x * state.width;
+  const playerY = state.player.y * state.height;
+  const stations = levels[state.selectedLevel].stations ?? [];
+  state.nearbyStation = stations.find((station) => {
+    const point = getMapPoint(station);
+    return Math.hypot(playerX - point.x, playerY - point.y) <= stationInteractionRadius;
+  }) ?? null;
+
+  stationPrompt.hidden = !state.nearbyStation;
+  if (!state.nearbyStation) return;
+  stationPrompt.textContent = state.time < state.stationFeedbackUntil
+    ? "SUPPLIES RESTORED"
+    : state.filterCapacity === 100 && state.health === 100
+      ? "SAFE STATION · SUPPLIES FULL"
+      : "PRESS E · RESTORE HEALTH + FILTER";
+}
+
+function interactWithStation() {
+  if (state.mode !== "playing" || !state.nearbyStation) return;
+  if (state.filterCapacity === 100 && state.health === 100) {
+    stationPrompt.textContent = "SAFE STATION · SUPPLIES FULL";
+    return;
+  }
+
+  state.filterCapacity = 100;
+  state.health = 100;
+  state.stationFeedbackUntil = state.time + 1500;
+  updateSurvivalHud();
+  updateNearbyStation();
+}
+
 function updateFilter(delta) {
   if (state.mode !== "playing") return;
   const { hazards, filterDrain } = levels[state.selectedLevel];
@@ -1127,23 +1240,21 @@ function updateFilter(delta) {
     return distanceX * distanceX + distanceY * distanceY <= 1;
   });
   if (state.inToxicArea) {
-    state.filterCapacity = Math.max(0, state.filterCapacity - filterDrain * delta / 1000);
+    const seconds = delta / 1000;
+    const filterSeconds = Math.min(seconds, state.filterCapacity / filterDrain);
+    state.filterCapacity = Math.max(0, state.filterCapacity - filterDrain * seconds);
+    const unfilteredSeconds = seconds - filterSeconds;
+    state.health = Math.max(0, state.health - healthDrainRate * unfilteredSeconds);
   }
 
+  updateSurvivalHud();
+  updateNearbyStation();
   const capacity = Math.round(state.filterCapacity);
-  filterValue.textContent = `${capacity}%`;
-  filterFill.style.width = `${capacity}%`;
-  filterTrack.setAttribute("aria-valuenow", String(capacity));
-  filterHud.classList.toggle("is-low", capacity <= 25);
-  filterHud.classList.toggle("is-toxic", state.inToxicArea);
-  filterStatus.textContent = capacity === 0
-    ? "FILTER EMPTY · NO CLEAN BONUS"
-    : state.inToxicArea
-      ? "CONTAMINATION · CLEAN BONUS FALLING"
-      : `CLEAN FILTER BONUS +${capacity * scoreRewards.filterPoint} PTS`;
   const level = levels[state.selectedLevel];
   if (level.exit) {
-    if (state.inToxicArea) {
+    if (state.nearbyStation && (capacity < 100 || state.health < 100)) {
+      hudInstruction.textContent = "Safe station in reach. Press E to restore health and filter.";
+    } else if (state.inToxicArea) {
       hudInstruction.textContent = "Toxic ground! Move to clear ground to save your filter.";
     } else if (capacity <= 25) {
       hudInstruction.textContent = "Filter running low. Leave green pools and reach the EXIT.";
@@ -1157,6 +1268,8 @@ function updateFilter(delta) {
   } else {
     hudInstruction.textContent = "Use WASD or arrow keys to explore. Avoid green pools to save your filter.";
   }
+
+  if (state.health === 0) showScreen("lost");
 }
 
 function updateStormStatus() {
@@ -1178,8 +1291,9 @@ function updateStormStatus() {
 function showScreen(screen) {
   state.mode = screen;
   introScreen.hidden = screen !== "menu";
-  gameScreen.hidden = screen !== "playing" && screen !== "complete";
+  gameScreen.hidden = screen !== "playing" && screen !== "complete" && screen !== "lost";
   completionCard.hidden = screen !== "complete";
+  gameOverCard.hidden = screen !== "lost";
   for (const panel of panelScreens) {
     panel.hidden = panel.dataset.screen !== screen;
   }
@@ -1203,9 +1317,12 @@ function startGame() {
     velocityY: 0,
   };
   state.filterCapacity = 100;
+  state.health = 100;
   state.timeRemaining = levelTimeLimit;
   state.levelScoreEarned = 0;
   state.inToxicArea = false;
+  state.nearbyStation = null;
+  state.stationFeedbackUntil = 0;
   state.hasMoved = false;
   document.querySelector(".hud-objective").textContent = levels[state.selectedLevel].name;
   hudInstruction.textContent = level.exit
@@ -1241,6 +1358,8 @@ function handleAction(action) {
       selectLevel(nextLevelId);
       startGame();
     }
+  } else if (action === "retry-level") {
+    startGame();
   } else if (action === "levels" || action === "instructions") {
     showScreen(action);
   } else if (action === "menu") {
@@ -1283,6 +1402,11 @@ window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   if (key === "escape" && state.mode !== "menu") {
     showScreen("menu");
+    return;
+  }
+  if (key === "e") {
+    event.preventDefault();
+    if (!event.repeat) interactWithStation();
     return;
   }
   if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
