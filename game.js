@@ -12,6 +12,9 @@ const filterStatus = document.querySelector(".filter-status");
 const selectedLevelName = document.querySelector(".selected-level-name");
 const hudInstruction = document.querySelector(".hud-instruction");
 const completionCard = document.querySelector(".completion-card");
+const completionEyebrow = document.querySelector(".completion-card .eyebrow");
+const completionTitle = document.querySelector(".completion-title");
+const completionCopy = document.querySelector(".completion-copy");
 const completionFilter = document.querySelector(".completion-filter");
 const motionKey = document.querySelector(".motion-key");
 const motionHint = document.querySelector(".motion-hint");
@@ -143,6 +146,53 @@ const levels = {
       { x: 0.91, y: 0.48, radiusX: 0.055, radiusY: 0.12, motion: { axis: "y", amplitude: 0.08, period: 9, phase: 2.7 } },
     ],
     filterDrain: 10,
+  },
+  "the-core": {
+    name: "The Core",
+    mapRelative: true,
+    theme: "storm",
+    finalExtraction: true,
+    start: { x: 0.08, y: 0.9 },
+    exit: { x: 0.88, y: 0.34 },
+    exitRadius: 30,
+    entryHint: "Follow the marked route. Time the moving pools, watch storm warnings, and save filter for final extraction.",
+    safeRoute: [
+      { x: 0.08, y: 0.9 },
+      { x: 0.18, y: 0.9 },
+      { x: 0.18, y: 0.69 },
+      { x: 0.5, y: 0.69 },
+      { x: 0.5, y: 0.52 },
+      { x: 0.76, y: 0.52 },
+      { x: 0.76, y: 0.34 },
+      { x: 0.88, y: 0.34 },
+    ],
+    storm: {
+      period: 21000,
+      warningDuration: 4500,
+      activeDuration: 6500,
+      multiplier: 1.38,
+      fadeDuration: 800,
+    },
+    obstacles: [
+      { x: 0.23, y: 0.78, width: 0.12, height: 0.1 },
+      { x: 0.38, y: 0.82, width: 0.15, height: 0.1 },
+      { x: 0.63, y: 0.74, width: 0.12, height: 0.1 },
+      { x: 0.12, y: 0.45, width: 0.13, height: 0.13 },
+      { x: 0.32, y: 0.36, width: 0.13, height: 0.1 },
+      { x: 0.56, y: 0.26, width: 0.15, height: 0.1 },
+      { x: 0.82, y: 0.56, width: 0.12, height: 0.13 },
+      { x: 0.68, y: 0.13, width: 0.13, height: 0.11 },
+      { x: 0.28, y: 0.18, width: 0.11, height: 0.1 },
+    ],
+    hazards: [
+      { x: 0.3, y: 0.84, radiusX: 0.08, radiusY: 0.055, motion: { axis: "x", amplitude: 0.065, period: 5.8, phase: 0.4 } },
+      { x: 0.39, y: 0.62, radiusX: 0.09, radiusY: 0.06, stormAffected: true },
+      { x: 0.65, y: 0.52, radiusX: 0.09, radiusY: 0.06, motion: { axis: "y", amplitude: 0.07, period: 5.2, phase: 1.4 }, stormAffected: true },
+      { x: 0.66, y: 0.41, radiusX: 0.07, radiusY: 0.075, motion: { axis: "x", amplitude: 0.055, period: 6.5, phase: 2.1 } },
+      { x: 0.42, y: 0.3, radiusX: 0.12, radiusY: 0.075, stormAffected: true, pattern: "fissures" },
+      { x: 0.68, y: 0.84, radiusX: 0.1, radiusY: 0.06, stormAffected: true },
+    ],
+    filterDrain: 13,
   },
 };
 
@@ -648,17 +698,44 @@ function drawLevelMarkers() {
   context.arc(start.x, start.y, 9, 0, Math.PI * 2);
   context.fill();
 
-  context.fillStyle = "rgba(9, 20, 15, 0.82)";
-  context.fillRect(exit.x - 20, exit.y - 42, 40, 16);
+  const isFinalExtraction = level.finalExtraction;
+  context.fillStyle = "rgba(9, 20, 15, 0.88)";
+  const label = isFinalExtraction ? "FINAL EXTRACTION" : "EXIT";
+  const labelWidth = isFinalExtraction ? 104 : 40;
+  context.fillRect(exit.x - labelWidth / 2, exit.y - 48, labelWidth, 16);
   context.fillStyle = "#d4f78f";
-  context.fillText("EXIT", exit.x, exit.y - 30);
-  context.fillStyle = "rgba(196, 240, 107, 0.18)";
+  context.fillText(label, exit.x, exit.y - 36);
+  context.fillStyle = isFinalExtraction ? "rgba(196, 240, 107, 0.24)" : "rgba(196, 240, 107, 0.18)";
   context.beginPath();
-  context.arc(exit.x, exit.y, 18, 0, Math.PI * 2);
+  context.arc(exit.x, exit.y, isFinalExtraction ? 31 : 18, 0, Math.PI * 2);
   context.fill();
+  if (isFinalExtraction) {
+    context.strokeStyle = "rgba(212, 247, 143, 0.72)";
+    context.lineWidth = 1.5;
+    context.setLineDash([3, 4]);
+    context.beginPath();
+    context.arc(exit.x, exit.y, 27, 0, Math.PI * 2);
+    context.stroke();
+    context.setLineDash([]);
+  }
   context.strokeStyle = "#c4f06b";
   context.lineWidth = 2;
-  context.strokeRect(exit.x - 9, exit.y - 14, 18, 28);
+  context.strokeRect(
+    exit.x - (isFinalExtraction ? 13 : 9),
+    exit.y - (isFinalExtraction ? 18 : 14),
+    isFinalExtraction ? 26 : 18,
+    isFinalExtraction ? 36 : 28,
+  );
+  if (isFinalExtraction) {
+    context.strokeStyle = "rgba(212, 247, 143, 0.85)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(exit.x - 8, exit.y - 10);
+    context.lineTo(exit.x + 8, exit.y - 10);
+    context.moveTo(exit.x - 8, exit.y + 10);
+    context.lineTo(exit.x + 8, exit.y + 10);
+    context.stroke();
+  }
   context.fillStyle = "#c4f06b";
   context.beginPath();
   context.arc(exit.x + 4, exit.y, 1.5, 0, Math.PI * 2);
@@ -886,13 +963,21 @@ function updatePlayer(delta) {
 }
 
 function checkLevelExit() {
-  const exit = levels[state.selectedLevel].exit;
+  const level = levels[state.selectedLevel];
+  const exit = level.exit;
   if (!exit) return;
   const target = getMapPoint(exit);
   const playerX = state.player.x * state.width;
   const playerY = state.player.y * state.height;
-  if (Math.hypot(playerX - target.x, playerY - target.y) > 23) return;
+  if (Math.hypot(playerX - target.x, playerY - target.y) > (level.exitRadius ?? 23)) return;
   completionFilter.textContent = `${Math.round(state.filterCapacity)}%`;
+  completionEyebrow.textContent = level.finalExtraction ? "CORE EXTRACTION SECURED" : "EXTRACTION COMPLETE";
+  completionTitle.textContent = level.finalExtraction ? "You made it out." : "Safe and sound.";
+  completionCopy.replaceChildren(
+    document.createTextNode(level.finalExtraction ? "Final extraction secured. Filter remaining: " : "You reached the exit. Your filter has "),
+    completionFilter,
+    document.createTextNode(level.finalExtraction ? " capacity. Outpost 09 is safe—for now." : " capacity left."),
+  );
   showScreen("complete");
 }
 
@@ -928,7 +1013,7 @@ function updateFilter(delta) {
       hudInstruction.textContent = "Toxic ground! Move to clear ground to save your filter.";
     } else if (capacity <= 25) {
       hudInstruction.textContent = "Filter running low. Leave green pools and reach the EXIT.";
-    } else if (level.entryHint && !level.safeRoute) {
+    } else if (level.entryHint && (!level.safeRoute || level.finalExtraction)) {
       hudInstruction.textContent = level.entryHint;
     } else {
       hudInstruction.textContent = state.hasMoved
@@ -988,7 +1073,9 @@ function startGame() {
   document.querySelector(".hud-objective").textContent = levels[state.selectedLevel].name;
   hudInstruction.textContent = level.exit
     ? level.safeRoute
-      ? "Use WASD or arrow keys to follow the trail to the EXIT."
+      ? level.finalExtraction
+        ? level.entryHint
+        : "Use WASD or arrow keys to follow the trail to the EXIT."
       : level.entryHint
     : "Use WASD or arrow keys to explore. Avoid green pools to save your filter.";
   const movingHazards = level.hazards.some((hazard) => hazard.motion);

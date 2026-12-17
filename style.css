@@ -545,6 +545,10 @@ h1 span {
   color: #e78d72;
 }
 
+.difficulty.extreme {
+  color: #f0a36f;
+}
+
 .panel-primary {
   display: flex;
   width: 100%;
