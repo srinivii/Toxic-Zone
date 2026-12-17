@@ -2,18 +2,45 @@ const canvas = document.querySelector(".world");
 const context = canvas.getContext("2d");
 const introScreen = document.querySelector(".intro-screen");
 const gameScreen = document.querySelector(".game-screen");
-const startButton = document.querySelector(".start-button");
-const returnButton = document.querySelector(".return-button");
+const panelScreens = [...document.querySelectorAll(".panel-screen")];
+const levelOptions = [...document.querySelectorAll(".level-option")];
+const filterHud = document.querySelector(".filter-hud");
+const filterValue = document.querySelector(".filter-value");
+const filterFill = document.querySelector(".filter-fill");
+const filterTrack = document.querySelector(".filter-track");
+const filterStatus = document.querySelector(".filter-status");
+const selectedLevelName = document.querySelector(".selected-level-name");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+const levels = {
+  outskirts: {
+    name: "The Outskirts",
+    hazard: { x: 0.78, y: 0.84, radiusX: 0.105, radiusY: 0.055 },
+    filterDrain: 7,
+  },
+  waterworks: {
+    name: "Old Waterworks",
+    hazard: { x: 0.62, y: 0.82, radiusX: 0.12, radiusY: 0.065 },
+    filterDrain: 11,
+  },
+  "dead-city": {
+    name: "Dead City",
+    hazard: { x: 0.84, y: 0.78, radiusX: 0.13, radiusY: 0.07 },
+    filterDrain: 15,
+  },
+};
 
 const state = {
   mode: "menu",
+  selectedLevel: "outskirts",
   width: 0,
   height: 0,
   pixelRatio: 1,
   time: 0,
   lastFrame: 0,
   player: { x: 0.46, y: 0.79 },
+  filterCapacity: 100,
+  inToxicArea: false,
   keys: new Set(),
   particles: [],
 };
@@ -165,6 +192,27 @@ function drawBackground(time) {
   context.moveTo(width * 0.65, height * 0.92);
   context.lineTo(width * 0.93, height * 0.89);
   context.stroke();
+
+  const { hazard } = levels[state.selectedLevel];
+  const hazardX = hazard.x * width;
+  const hazardY = hazard.y * height;
+  const hazardWidth = hazard.radiusX * width;
+  const hazardHeight = hazard.radiusY * height;
+  context.save();
+  context.translate(hazardX, hazardY);
+  context.scale(hazardWidth, hazardHeight);
+  const toxicGlow = context.createRadialGradient(0, 0, 0.08, 0, 0, 1);
+  toxicGlow.addColorStop(0, "rgba(196, 240, 107, 0.7)");
+  toxicGlow.addColorStop(0.58, "rgba(145, 197, 75, 0.52)");
+  toxicGlow.addColorStop(1, "rgba(145, 197, 75, 0)");
+  context.fillStyle = toxicGlow;
+  context.beginPath();
+  context.ellipse(0, 0, 1, 1, 0, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = "rgba(196, 240, 107, 0.62)";
+  context.lineWidth = 1 / Math.max(hazardWidth, hazardHeight);
+  context.stroke();
+  context.restore();
 }
 
 function drawParticles(time, delta) {
@@ -225,37 +273,98 @@ function updatePlayer(delta) {
   state.player.y = Math.max(0.62, Math.min(0.88, state.player.y));
 }
 
+function updateFilter(delta) {
+  if (state.mode !== "playing") return;
+  const { hazard, filterDrain } = levels[state.selectedLevel];
+  const distanceX = (state.player.x - hazard.x) / hazard.radiusX;
+  const distanceY = (state.player.y - hazard.y) / hazard.radiusY;
+  state.inToxicArea = distanceX * distanceX + distanceY * distanceY <= 1;
+  if (state.inToxicArea) {
+    state.filterCapacity = Math.max(0, state.filterCapacity - filterDrain * delta / 1000);
+  }
+
+  const capacity = Math.round(state.filterCapacity);
+  filterValue.textContent = `${capacity}%`;
+  filterFill.style.width = `${capacity}%`;
+  filterTrack.setAttribute("aria-valuenow", String(capacity));
+  filterHud.classList.toggle("is-low", capacity <= 25);
+  filterStatus.textContent = capacity === 0
+    ? "FILTER EMPTY — LEAVE THE AREA"
+    : state.inToxicArea
+      ? "TOXIC AREA — FILTER DRAINING"
+      : "STAY CLEAR OF GREEN POOLS";
+}
+
+function showScreen(screen) {
+  state.mode = screen;
+  introScreen.hidden = screen !== "menu";
+  gameScreen.hidden = screen !== "playing";
+  for (const panel of panelScreens) {
+    panel.hidden = panel.dataset.screen !== screen;
+  }
+  if (screen !== "playing") state.keys.clear();
+}
+
+function startGame() {
+  state.player = { x: 0.46, y: 0.79 };
+  state.filterCapacity = 100;
+  state.inToxicArea = false;
+  document.querySelector(".hud-objective").textContent = levels[state.selectedLevel].name;
+  showScreen("playing");
+  updateFilter(0);
+}
+
+function selectLevel(levelId) {
+  if (!levels[levelId]) return;
+  state.selectedLevel = levelId;
+  const selectedOption = levelOptions.find((option) => option.dataset.level === levelId);
+  for (const option of levelOptions) {
+    const isSelected = option === selectedOption;
+    option.classList.toggle("is-selected", isSelected);
+    option.setAttribute("aria-pressed", String(isSelected));
+  }
+  selectedLevelName.textContent = levels[levelId].name;
+}
+
+function handleAction(action) {
+  if (action === "play" || action === "play-level") {
+    startGame();
+  } else if (action === "levels" || action === "instructions") {
+    showScreen(action);
+  } else if (action === "menu") {
+    showScreen("menu");
+  }
+}
+
 function render(timestamp) {
   const delta = Math.min(timestamp - state.lastFrame, 50);
   state.lastFrame = timestamp;
   state.time = timestamp;
   updatePlayer(delta);
+  updateFilter(delta);
   drawBackground(timestamp);
   drawParticles(timestamp, delta);
   drawPlayer();
   window.requestAnimationFrame(render);
 }
 
-function startGame() {
-  state.mode = "playing";
-  introScreen.hidden = true;
-  gameScreen.hidden = false;
-  state.player = { x: 0.46, y: 0.79 };
-}
-
-function returnToMenu() {
-  state.mode = "menu";
-  state.keys.clear();
-  gameScreen.hidden = true;
-  introScreen.hidden = false;
-}
-
-startButton.addEventListener("click", startGame);
-returnButton.addEventListener("click", returnToMenu);
+document.querySelectorAll("[data-action]").forEach((button) => {
+  button.addEventListener("click", () => handleAction(button.dataset.action));
+});
+levelOptions.forEach((option) => {
+  option.addEventListener("click", () => selectLevel(option.dataset.level));
+});
+document.querySelector(".wordmark").addEventListener("click", (event) => {
+  event.preventDefault();
+  showScreen("menu");
+});
 window.addEventListener("resize", resizeCanvas);
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
-  if (key === "enter" && state.mode === "menu") startGame();
+  if (key === "escape" && state.mode !== "menu") {
+    showScreen("menu");
+    return;
+  }
   if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
     event.preventDefault();
   }

@@ -41,31 +41,37 @@
           <p class="eyebrow"><span></span> A SURVIVAL EXPERIENCE</p>
           <h1 id="game-title">TOXIC<br /><span>ZONE</span></h1>
           <p class="intro-description">
-            The world ended quietly. The warning signs didn't.
-            Step beyond the perimeter and see what remains.
+            A new world waits beyond the perimeter.
+            Explore carefully. Watch your filter.
           </p>
-          <button class="start-button" type="button">
-            <span>ENTER THE ZONE</span>
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </button>
-          <p class="button-note"><span class="key-hint">↵</span> YOUR STORY STARTS HERE</p>
         </div>
 
-        <aside class="mission-card" aria-label="Mission briefing">
+        <aside class="menu-card" aria-label="Main menu">
           <div class="card-heading">
-            <span>FIELD NOTES</span>
-            <span class="card-index">01 / 03</span>
+            <span>MAIN MENU</span>
+            <span class="menu-live"><i></i> READY</span>
           </div>
           <div class="card-rule"></div>
-          <p class="mission-label">CURRENT OBJECTIVE</p>
-          <h2>Find a way<br />through the fog.</h2>
-          <p class="mission-copy">Signal lost beyond the old waterworks. Suit up. Keep moving.</p>
-          <div class="card-footer">
-            <span class="radar-icon" aria-hidden="true"><i></i></span>
-            <span>SECTOR 04 — NORTH BASIN</span>
-          </div>
+          <p class="mission-label">YOUR NEXT STEP</p>
+          <h2 class="menu-card-title">Ready to explore?</h2>
+          <p class="menu-card-copy">Pick a path. You can learn as you go.</p>
+          <nav class="menu-actions" aria-label="Game menu">
+            <button class="menu-action play-action" type="button" data-action="play">
+              <span class="action-icon" aria-hidden="true">▶</span>
+              <span class="action-copy"><strong>Play</strong><small>Start your first run</small></span>
+              <span class="action-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="menu-action" type="button" data-action="levels">
+              <span class="action-icon level-icon" aria-hidden="true">Ⅱ</span>
+              <span class="action-copy"><strong>Choose a level</strong><small>Pick a place to explore</small></span>
+              <span class="action-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="menu-action" type="button" data-action="instructions">
+              <span class="action-icon help-icon" aria-hidden="true">?</span>
+              <span class="action-copy"><strong>How to play</strong><small>Learn the basics</small></span>
+              <span class="action-arrow" aria-hidden="true">→</span>
+            </button>
+          </nav>
         </aside>
 
         <div class="scroll-cue" aria-hidden="true">
@@ -74,18 +80,85 @@
         </div>
       </section>
 
+      <section class="panel-screen" data-screen="levels" aria-labelledby="levels-title" hidden>
+        <div class="content-panel levels-panel">
+          <div class="panel-topline">
+            <p class="eyebrow"><span></span> CHOOSE YOUR ROUTE</p>
+            <button class="text-button" type="button" data-action="menu">BACK TO MENU</button>
+          </div>
+          <h2 id="levels-title">Select a level</h2>
+          <p class="panel-intro">Every route is open. Start somewhere quiet or take on a tougher zone.</p>
+          <div class="level-options" role="group" aria-label="Available levels">
+            <button class="level-option is-selected" type="button" data-level="outskirts" aria-pressed="true">
+              <span class="level-number">01</span>
+              <span class="level-details"><strong>The Outskirts</strong><small>Open paths · A gentle start</small></span>
+              <span class="difficulty low">LOW</span>
+            </button>
+            <button class="level-option" type="button" data-level="waterworks" aria-pressed="false">
+              <span class="level-number">02</span>
+              <span class="level-details"><strong>Old Waterworks</strong><small>More hazards · Watch your step</small></span>
+              <span class="difficulty medium">MED</span>
+            </button>
+            <button class="level-option" type="button" data-level="dead-city" aria-pressed="false">
+              <span class="level-number">03</span>
+              <span class="level-details"><strong>Dead City</strong><small>Dangerous ground · Move quickly</small></span>
+              <span class="difficulty high">HIGH</span>
+            </button>
+          </div>
+          <button class="panel-primary" type="button" data-action="play-level">
+            <span>PLAY SELECTED LEVEL</span><span aria-hidden="true">→</span>
+          </button>
+          <p class="selection-note">Selected: <span class="selected-level-name">The Outskirts</span></p>
+        </div>
+      </section>
+
+      <section class="panel-screen" data-screen="instructions" aria-labelledby="instructions-title" hidden>
+        <div class="content-panel instructions-panel">
+          <div class="panel-topline">
+            <p class="eyebrow"><span></span> QUICK FIELD GUIDE</p>
+            <button class="text-button" type="button" data-action="menu">BACK TO MENU</button>
+          </div>
+          <h2 id="instructions-title">How to play</h2>
+          <p class="panel-intro">Three simple things to know before you head out.</p>
+          <div class="instruction-list">
+            <article class="instruction-item">
+              <span class="instruction-symbol movement-symbol" aria-hidden="true">↕</span>
+              <div><h3>Move around</h3><p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys to walk in any direction.</p></div>
+            </article>
+            <article class="instruction-item">
+              <span class="instruction-symbol hazard-symbol" aria-hidden="true">!</span>
+              <div><h3>Watch for toxic areas</h3><p>Bright green pools are toxic. Avoid them when you can, or cross quickly.</p></div>
+            </article>
+            <article class="instruction-item">
+              <span class="instruction-symbol filter-symbol" aria-hidden="true">◴</span>
+              <div><h3>Save your filter</h3><p>Your filter has limited capacity. It drains while you stand in toxic areas, so get back to safe ground.</p></div>
+            </article>
+          </div>
+          <button class="panel-primary" type="button" data-action="play">
+            <span>GOT IT — LET'S PLAY</span><span aria-hidden="true">→</span>
+          </button>
+        </div>
+      </section>
+
       <section class="game-screen" aria-label="Game in progress" hidden>
         <div class="game-hud">
           <div>
-            <p class="hud-label">CURRENT OBJECTIVE</p>
-            <p class="hud-objective">Explore the north basin</p>
+            <p class="hud-label">NOW EXPLORING</p>
+            <p class="hud-objective">The Outskirts</p>
           </div>
-          <button class="return-button" type="button">RETURN TO MENU</button>
+          <div class="filter-hud" aria-label="Filter capacity">
+            <div class="filter-label"><span>FILTER CAPACITY</span><strong class="filter-value">100%</strong></div>
+            <div class="filter-track" role="progressbar" aria-label="Filter capacity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+              <span class="filter-fill"></span>
+            </div>
+            <span class="filter-status">STAY CLEAR OF GREEN POOLS</span>
+          </div>
+          <button class="return-button" type="button" data-action="menu">MAIN MENU</button>
         </div>
         <div class="controls-hint">
           <span class="key-hint">W</span><span class="key-hint">A</span>
           <span class="key-hint">S</span><span class="key-hint">D</span>
-          <span>TO MOVE</span>
+          <span>TO MOVE</span><span class="controls-separator"></span><span class="toxic-key" aria-hidden="true"></span><span>TOXIC AREA — FILTER DRAINS</span>
         </div>
       </section>
 
